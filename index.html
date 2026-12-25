@@ -138,6 +138,15 @@ select{color:var(--ink);appearance:none;background:#fff url("data:image/svg+xml,
 .closet h3 span{font:400 14px Figtree,system-ui,sans-serif;color:var(--soft);margin-left:6px}
 .closet .empty{padding:28px 0;color:var(--soft)}
 
+/* to buy */
+.buyadd{display:flex;gap:14px;align-items:center;padding:6px 0 10px}.buyadd input{flex:1}
+.wants{list-style:none;margin:0;padding:0}.wants li{border-bottom:1px solid var(--line)}
+.want{display:flex;align-items:center;gap:4px}.want>label{flex:none;width:44px;height:48px;display:grid;place-items:center start;cursor:pointer}
+.want input[type=checkbox]{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--ink)}
+.want>button{flex:1;text-align:left;padding:10px 0;min-height:48px;overflow-wrap:anywhere}.want small{display:block;font-size:14px;color:var(--soft)}
+.got .want>button{color:var(--soft);text-decoration:line-through}.got small{text-decoration:none}
+.wants form.fields{padding:14px 0 20px}
+
 /* daily wear */
 @media(max-width:480px){.long{display:none}}
 .daily{padding:4px var(--g) 40px}
@@ -221,7 +230,7 @@ body.drop{outline:2px dashed var(--ink);outline-offset:-10px}
 /* phone and narrow: one pane at a time */
 @media(max-width:899px){
   body[data-view=home] .panel,body:not([data-view=home]) .rows{display:none}
-  body[data-view=closet] #shuffle,body:not([data-view=home]) #view,body[data-view=home] .backto,body:not([data-view=home]) .go{display:none}
+  body[data-view=closet] #shuffle,body[data-view=buy] #shuffle,body:not([data-view=home]) #view,body[data-view=home] .backto,body:not([data-view=home]) .go{display:none}
   body:not([data-view=home]) #seeall{border:0;order:-1}body[data-view=look] #shuffle{border-left:1px solid var(--line)}
 }
 @media(min-width:700px){
@@ -271,7 +280,7 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
 <div class="panes">
   <main class="pane rows" id="rows" aria-label="Pick an outfit"></main>
   <section class="pane panel" id="panel" aria-label="Outfit and closet">
-    <div class="ptabs"><button id="p-look">Outfit</button><button id="p-all">Everything</button></div>
+    <div class="ptabs"><button id="p-look">Outfit</button><button id="p-all">Everything</button><button id="p-buy">To buy<span class="num" id="buycount"></span></button></div>
     <div class="look" id="look"><div class="stage" id="stage"></div><div class="wearline"><button class="main" id="wear">Wear today</button><button class="link" id="unwear" hidden>Undo</button></div></div>
     <div class="closet" id="closet">
     <div class="tools">
@@ -284,6 +293,10 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
       <label class="tick" id="gymtick" hidden><input type="checkbox" id="gymshow">Show gym clothes</label>
     </div>
     <div id="list"></div>
+    </div>
+    <div class="closet" id="buy" hidden>
+      <form class="buyadd" id="buyadd"><input id="buyname" placeholder="Something you want" aria-label="Something you want" maxlength="80" autocomplete="off" enterkeyhint="done"><button class="link">Add</button></form>
+      <div id="buylist"></div>
     </div>
   </section>
 </div>

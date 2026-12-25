@@ -1431,15 +1431,62 @@
     catch (x) { toast(x?.message || dbMessage(x)); }
   };
 
+  /* ---------- things to buy ---------- */
+  let wants = [], wantOpen = '';
+  const cleanWant = (id, d) => { const s = v => typeof v === 'string' ? v : ''; return { id, name: s(d.name), note: s(d.note), price: typeof d.price === 'number' ? d.price : null, bought: d.bought === true, addedAt: s(d.addedAt) }; };
+  const wantRef = id => db.doc('wants/' + id), failed = e => toast(dbMessage(e));
+  function renderWants() {
+    const left = wants.filter(w => !w.bought), got = wants.filter(w => w.bought);
+    $('buycount').textContent = left.length ? ` (${left.length})` : '';
+    if (wantOpen && !wants.some(w => w.id === wantOpen)) wantOpen = '';
+    if (wantOpen && $('wantform')?.dataset.id === wantOpen) return; // don't wipe what's being typed
+    const row = w => `<li>${w.id === wantOpen ? `<form class="fields" id="wantform" data-id="${esc(w.id)}">${text('b', 'name', 'What', w.name, 'maxlength="80"')}${text('b', 'price', 'Budget (£)', w.price ?? '', 'inputmode="decimal"')}
+        <label class="f"><span>Notes, such as shop, size or link</span><textarea id="b-note" maxlength="600">${esc(w.note)}</textarea></label>
+        <p class="err" role="alert"></p><div class="acts"><button class="main">Save</button><button type="button" class="link" data-want="cancel">Cancel</button><button type="button" class="link" data-want="delete">Delete</button></div></form>`
+      : `<div class="want"><label><input type="checkbox" data-got="${esc(w.id)}" aria-label="Bought: ${esc(w.name)}" ${w.bought ? 'checked' : ''}></label><button data-edit="${esc(w.id)}">${esc(w.name)}${w.price != null || w.note ? `<small>${esc([w.price != null ? 'Up to ' + money(w.price) : '', w.note].filter(Boolean).join(', '))}</small>` : ''}</button></div>`}</li>`;
+    $('buylist').innerHTML = (left.length ? `<ul class="wants">${left.map(row).join('')}</ul>` : `<p class="empty">Nothing to buy.</p>`)
+      + (got.length ? `<h3>Bought<span>(${got.length})</span></h3><ul class="wants got">${got.map(row).join('')}</ul><button class="link" data-want="clear">Clear bought</button>` : '');
+  }
+  async function dropWants(list) {
+    const back = list.map(({ id, ...w }) => [id, w]);
+    try {
+      for (const [id] of back) await wantRef(id).delete();
+      toast(back.length === 1 ? `${list[0].name} deleted.` : `${back.length} cleared.`, () => { for (const [id, w] of back) wantRef(id).set(w).catch(failed); });
+    } catch (e) { failed(e); }
+  }
+  $('buyadd').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('buyname').value.trim();
+    if (!name) return;
+    $('buyname').value = '';
+    db.collection('wants').doc().set({ name, note: '', price: null, bought: false, addedAt: new Date().toISOString() }).catch(x => { $('buyname').value = name; failed(x); });
+  });
+  $('buylist').addEventListener('change', e => { const id = e.target.dataset.got; if (id) wantRef(id).update({ bought: e.target.checked }).catch(failed); });
+  $('buylist').addEventListener('click', e => {
+    const b = e.target.closest('button'), act = b?.dataset.want;
+    if (!b) return;
+    if (b.dataset.edit) { wantOpen = b.dataset.edit; renderWants(); $('b-name').focus(); }
+    if (act === 'cancel') { wantOpen = ''; renderWants(); }
+    if (act === 'delete') { const w = wants.find(x => x.id === wantOpen); wantOpen = ''; renderWants(); if (w) dropWants([w]); }
+    if (act === 'clear') dropWants(wants.filter(w => w.bought));
+  });
+  $('buylist').addEventListener('submit', async e => {
+    e.preventDefault();
+    const id = wantOpen, name = $('b-name').value.trim(), p = $('b-price').value.replace(/[£,\s]/g, ''), say = t => { $('wantform').querySelector('.err').textContent = t; };
+    if (!name) return say('Say what it is.');
+    if (p && !/^\d+(\.\d{1,2})?$/.test(p)) return say('The budget should be a number, such as 45.');
+    try { await wantRef(id).update({ name, price: p ? Number(p) : null, note: $('b-note').value.trim() }); wantOpen = ''; renderWants(); } catch (x) { say(dbMessage(x)); }
+  });
+
   /* ---------- views and events ---------- */
   // home: the rows. look and closet: the panel's two sides (on a laptop it sits beside the rows). daily: the calendar.
-  const HASH = { home: '#outfit', look: '#look', closet: '#closet', daily: '#daily' };
+  const HASH = { home: '#outfit', look: '#look', closet: '#closet', buy: '#buy', daily: '#daily' };
   const wideScreen = matchMedia('(min-width:900px)');
   function paintView() {
-    const v = Object.keys(HASH).find(k => HASH[k] === location.hash) || 'home', all = v === 'closet';
+    const v = Object.keys(HASH).find(k => HASH[k] === location.hash) || 'home', all = v === 'closet', buy = v === 'buy';
     document.body.dataset.view = v;
-    $('look').hidden = all; $('closet').hidden = !all;
-    $('p-look').setAttribute('aria-pressed', !all); $('p-all').setAttribute('aria-pressed', all);
+    $('look').hidden = all || buy; $('closet').hidden = !all; $('buy').hidden = !buy;
+    $('p-look').setAttribute('aria-pressed', !all && !buy); $('p-all').setAttribute('aria-pressed', all); $('p-buy').setAttribute('aria-pressed', buy);
     for (const [id, on] of [['tab-home', v !== 'daily'], ['tab-daily', v === 'daily']]) { if (on) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); }
     renderDaily();
   }
@@ -1473,6 +1520,7 @@
   $('seeall').onclick = () => { show(document.body.dataset.view === 'home' ? 'closet' : 'home'); };
   $('p-look').onclick = () => show(wideScreen.matches ? 'home' : 'look');
   $('p-all').onclick = () => show('closet');
+  $('p-buy').onclick = () => show('buy');
   $('tab-home').onclick = () => show('home');
   $('tab-daily').onclick = () => { day = month = null; show('daily'); };
   $('wear').onclick = wearToday;
@@ -1542,7 +1590,7 @@
   $('clear').onclick = () => { $('q').value = ''; for (const k in filter) { filter[k] = ''; $('f-' + k).value = ''; } renderCloset(); };
 
   addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]') || e.target.closest?.('input,select,textarea,.closet') || document.body.dataset.view === 'daily') return;
+    if (e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]') || e.target.closest?.('input,select,textarea,.closet,.ptabs') || document.body.dataset.view === 'daily') return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); if (e.repeat) return;
       if (e.shiftKey) { if (picks[active] && real) shift(picks[active], e.key === 'ArrowLeft' ? -1 : 1); return; } // Shift moves the piece itself
       rowEls[active].track.focus({ preventScroll: true }); move(active, e.key === 'ArrowLeft' ? -1 : 1); }
@@ -1643,6 +1691,10 @@
   db.collection('orders').onSnapshot(snap => {
     orders = Object.fromEntries(snap.docs.filter(d => has(TYPES, d.id)).map(d => [d.id, idList(d.data().ids)]));
     if (real) { items = inOrder(items); render(); }
+  }, () => {});
+  db.collection('wants').onSnapshot(snap => {
+    wants = snap.docs.map(d => cleanWant(d.id, d.data())).sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.id.localeCompare(b.id));
+    renderWants();
   }, () => {});
   db.collection('settings').onSnapshot(snap => { rules = snap.docs.find(d => d.id === 'rules')?.data() || {}; }, () => {});
   db.collection('items').onSnapshot(snap => {

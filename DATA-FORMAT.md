@@ -12,6 +12,7 @@ You can also add or change clothes by committing here. The app picks changes up 
 | `images/<image id>.webp` | One picture (`.png` and `.jpg` work too) |
 | `wears/<id>.json` | One logged outfit |
 | `orders/<type>.json` | The hand-made order of a category: `{"ids": [...]}`. Items not listed go at the end |
+| `wants/<id>.json` | One thing to buy: `{"name", "note", "price", "bought", "addedAt"}`. `price` is the budget, a number or `null`. `bought` is `true` once ticked off |
 | `settings/rules.json` | Which style rules are off, such as `{"football": false}` |
 
 File names use only letters, numbers, `-` and `_`. An image id is 8 to 64 characters long.

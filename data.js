@@ -1,14 +1,14 @@
 // Where the wardrobe is kept: on this device (IndexedDB) and, if the owner links one, in their own private GitHub repo.
 // Everything is saved here first, so the app works offline. Syncing happens afterwards, in the background.
 //
-//   window.wardrobe.db      small document store: items/{id}, wears/{id}, orders/{type}, settings/{name}
+//   window.wardrobe.db      small document store: items/{id}, wears/{id}, orders/{type}, settings/{name}, wants/{id}
 //   window.wardrobe.assets  pictures, by id
 //   window.wardrobe.sync    linking, syncing and its status
 //   window.wardrobe.backup  one file with everything in it
 //
 // The repo holds one JSON file per document and one file per picture: see DATA-FORMAT.md.
 {
-  const KINDS = ['items', 'wears', 'orders', 'settings'];
+  const KINDS = ['items', 'wears', 'orders', 'settings', 'wants'];
   const PICTURES = ['imageId', 'thumbId', 'originalImageId', 'backImageId', 'openImageId', 'openThumbId', 'insideId', 'frontId'];
   // Fields that only make sense together: an edit to one side of a conflict brings its whole group.
   const TOGETHER = [['imageId', 'thumbId', 'originalImageId', 'useOriginal', 'neck'], ['openImageId', 'openThumbId', 'insideId', 'frontId']];
@@ -19,7 +19,7 @@
   const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v;
   const same = (a, b) => a === b || JSON.stringify(sorted(a ?? null)) === JSON.stringify(sorted(b ?? null));
   const isDoc = v => !!v && typeof v === 'object' && !Array.isArray(v);
-  const okPath = p => /^(items|wears|orders|settings)\/[\w-]{1,80}$/.test(p);
+  const okPath = p => /^(items|wears|orders|settings|wants)\/[\w-]{1,80}$/.test(p);
 
   /* ---------- this device ---------- */
   // docs:   {path, data, base, sha}. data is what this device shows (null: deleted here), base is what the repo last had.
@@ -240,7 +240,7 @@
     const root = (await gh(to, '/git/commits/' + commit)).tree.sha, files = new Map(), pics = new Map();
     for (const f of (await gh(to, `/git/trees/${root}?recursive=1`)).tree) {
       if (f.type !== 'blob') continue;
-      const d = /^((?:items|wears|orders|settings)\/[\w-]{1,80})\.json$/.exec(f.path), p = /^images\/([\w-]{8,64})\.(webp|png|jpe?g)$/.exec(f.path);
+      const d = /^((?:items|wears|orders|settings|wants)\/[\w-]{1,80})\.json$/.exec(f.path), p = /^images\/([\w-]{8,64})\.(webp|png|jpe?g)$/.exec(f.path);
       if (d) files.set(d[1], f.sha);
       if (p) pics.set(p[1], { sha: f.sha, path: f.path, type: MIME[p[2]] });
     }
