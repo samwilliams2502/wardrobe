@@ -73,7 +73,7 @@
       id, type: !has(TYPES, d.type) ? 'top' : idOk(d.openImageId) && (d.type === 'top' || d.type === 'layer') ? 'jumper' : d.type, name: s(d.name), warmth: has(WARMTH, d.warmth) ? d.warmth : '',
       colours: [].concat(d.colours || []).filter(c => has(COLOURS, c)), occasions: [].concat(d.occasions || []).filter(o => has(OCCASIONS, o)),
       brand: s(d.brand), size: s(d.size), price: typeof d.price === 'number' ? d.price : null, fitNotes: s(d.fitNotes), boughtWhere: s(d.boughtWhere), boughtWhen: s(d.boughtWhen),
-      imageId: idOk(d.imageId), thumbId: idOk(d.thumbId), originalImageId: idOk(d.originalImageId), backImageId: idOk(d.backImageId), openImageId: idOk(d.openImageId), openThumbId: idOk(d.openThumbId), insideId: idOk(d.insideId), frontId: idOk(d.frontId), useOriginal: !!d.useOriginal, buttoned: d.buttoned === true, pinned: d.pinned === true, owned: Number.isInteger(d.owned) && d.owned > 1 && d.owned < 100 ? d.owned : 1, addedAt: s(d.addedAt),
+      imageId: idOk(d.imageId), thumbId: idOk(d.thumbId), originalImageId: idOk(d.originalImageId), backImageId: idOk(d.backImageId), openImageId: idOk(d.openImageId), openThumbId: idOk(d.openThumbId), insideId: idOk(d.insideId), frontId: idOk(d.frontId), useOriginal: !!d.useOriginal, buttoned: d.buttoned === true, pinned: d.pinned === true, keep: d.keep === true, owned: Number.isInteger(d.owned) && d.owned > 1 && d.owned < 100 ? d.owned : 1, addedAt: s(d.addedAt),
       neck: neckOf(d),
     };
   }
@@ -105,7 +105,7 @@
   let toastTimer, toastEnd;
   // Repainting a sheet throws out the message sitting in it: put it back.
   const toastHome = new MutationObserver(() => { if (!toastEl.isConnected) (document.querySelector('dialog[open]') || document.body).append(toastEl); });
-  for (const id of ['item', 'adder', 'entry', 'extras', 'settings']) toastHome.observe($(id), { childList: true });
+  for (const id of ['item', 'adder', 'entry', 'extras', 'settings', 'sell']) toastHome.observe($(id), { childList: true });
   function toast(text, undo, end, label = 'Undo') {
     clearTimeout(toastTimer); toastEnd?.(); toastEnd = end;
     const t = toastEl; t.textContent = ''; t.append(text); t.hidden = false;
@@ -761,6 +761,7 @@
     $('clear').hidden = !on && !q;
     // Gym-only clothes stay hidden until ticked, or until the occasion filter asks for them.
     const showGym = $('gymshow').checked || filter.occasion === 'gym';
+    paintSell();
     $('gymtick').hidden = !items.some(gymOnly);
     let list = items.filter(i => (!q || (nameOf(i) + ' ' + (i.brand || '')).toLowerCase().includes(q))
       && (!filter.type || i.type === filter.type) && (!filter.colour || i.colours.includes(filter.colour))
@@ -869,7 +870,7 @@
     d.dataset.id = id;
     d.innerHTML = head('') + `<div class="sheet split"><div class="big${views.length > 1 ? ' views' : ''}">${views.map(([src, label]) => `<figure><img class="cloth" src="${esc(src)}" alt="${esc(nameOf(i) + (views.length > 1 ? ', ' + label.toLowerCase() : ''))}">${views.length > 1 ? `<figcaption>${label}</figcaption>` : ''}</figure>`).join('')}</div><div>
       <h2 class="name">${esc(nameOf(i))}</h2><p class="kind">${i.openImageId ? 'Overshirt' : TYPES[i.type][1]}${i.sample ? ', sample' : ''}</p>
-      <div class="acts">${i.openImageId ? '<button class="main" data-act="useopen">Wear open</button><button class="quiet" data-act="useshut">Wear buttoned</button>' : '<button class="main" data-act="use">Use in outfit</button>'}${i.sample ? '' : `<button class="link" data-act="edit">Edit</button><button class="link" data-act="pin">${i.pinned ? 'Unpin' : 'Pin to start of row'}</button><button class="link" data-act="replace">Replace image</button><button class="link" data-act="delete">Delete</button>`}</div>
+      <div class="acts">${i.openImageId ? '<button class="main" data-act="useopen">Wear open</button><button class="quiet" data-act="useshut">Wear buttoned</button>' : '<button class="main" data-act="use">Use in outfit</button>'}${i.sample ? '' : `<button class="link" data-act="edit">Edit</button><button class="link" data-act="pin">${i.pinned ? 'Unpin' : 'Pin to start of row'}</button><button class="link" data-act="keep">${i.keep ? 'Allow selling suggestions' : 'Never suggest selling'}</button><button class="link" data-act="replace">Replace image</button><button class="link" data-act="delete">Delete</button>`}</div>
       <dl>${row('Colour', i.colours.map(c => `<i class="dot" style="background:${COLOURS[c]}"></i>${colourNames[c]}`).join(', '))}${row('Occasion', i.occasions.map(o => OCCASIONS[o]).join('<br>'))}${row('Warmth', WARMTH[i.warmth])}
       ${row('Brand', esc(i.brand))}${row('Size', esc(i.size))}${i.owned > 1 ? row('You own', i.owned) : ''}${i.price != null ? row('Price', money(i.price) + (i.owned > 1 ? ' each' : '')) : ''}${i.sample || !wearsReady ? '' : row('Worn', wornText(i)) + (i.price != null ? row('Cost per wear', costOf(i) == null ? 'Not worn yet' : money(costOf(i))) : '')}${i.sample || peers(i).length < 2 ? '' : row('Place in row', `${peers(i).indexOf(i.id) + 1} of ${peers(i).length}${i.pinned ? ' pinned' : ''}<span class="shift"><button class="link" data-act="earlier" ${peers(i)[0] === i.id ? 'disabled' : ''}>Earlier</button><button class="link" data-act="later" ${peers(i).at(-1) === i.id ? 'disabled' : ''}>Later</button></span>`)}${row('Fit notes', esc(i.fitNotes))}${row('Bought', [i.boughtWhere, i.boughtWhen].filter(Boolean).map(esc).join(', '))}</dl>
       ${i.sample ? '<p class="hint">This is a drawn sample. Add your own clothes to edit details.</p>' : ''}</div></div>`;
@@ -1431,6 +1432,41 @@
     catch (x) { toast(x?.message || dbMessage(x)); }
   };
 
+  /* ---------- worth selling ---------- */
+  const keepItem = (id, keep) => db.doc('items/' + id).update({ keep }).then(() => true, e => { toast(dbMessage(e)); return false; });
+  const toSell = () => real && wearsReady ? window.whatToSell(items, wears, today()) : null;
+  function paintSell() {
+    const s = toSell();
+    $('sellbtn').hidden = !s;
+    if (s) $('sellbtn').textContent = s.list.length ? `Worth selling (${s.list.length})` : 'Worth selling?';
+    if (!$('sell').open || !s) return;
+    const at = $('sell').scrollTop, more = $('sell').querySelector('details')?.open, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const why = x => `${x.worn ? `Worn ${x.worn === 1 ? 'once' : x.worn === 2 ? 'twice' : x.worn + ' times'} in` : 'Not worn in'} ${plural(x.chances, 'logged day')} when it could have been.${x.last ? ` Last worn on ${dateText(x.last, true)}.` : ''}`;
+    const row = x => { const i = byId(x.id); return `<li><span class="pic"><img class="cloth" src="${esc(pic(i))}" alt=""></span><div><h3>${esc(nameOf(i))}</h3><p>${why(x)}</p>${i.price != null || i.fitNotes ? `<p><small>${esc([i.price != null ? 'You paid ' + money(i.price) + '.' : '', i.fitNotes ? 'Your note: ' + i.fitNotes : ''].filter(Boolean).join(' '))}</small></p>` : ''}
+      <div class="acts"><button class="link" data-see="${esc(i.id)}">Look at it</button><button class="link" data-keep="${esc(i.id)}">Keep it, don’t suggest again</button></div></div></li>`; };
+    const kept = items.filter(i => i.keep).length, choices = items.filter(i => i.type !== 'accessory');
+    $('sell').innerHTML = head('Worth selling', 'Done') + `<div class="sheet">${s.list.length ? `<p>You’ve had the chance to wear these and keep picking others like them.</p><ul class="sells">${s.list.map(row).join('')}</ul>`
+      : s.ready ? '<p>Nothing right now. Everything that’s in season is getting its share of wear.</p>'
+      : `<p>This needs at least ${s.need.days} logged days over ${s.need.weeks} weeks before it’s fair to judge. So far you have ${plural(s.days, 'day')} over ${plural(s.weeks, 'week')}. Tap “Wear today” each day and suggestions will appear here.</p>`}
+      <p class="hint">Winter pieces are only judged on cold days, shorts on warm ones, and football shirts on days without a jumper. Smart clothes and accessories are never suggested, and there are always at least two others of the same kind left.</p>
+      <details ${more ? 'open' : ''}><summary>Never suggest these${kept ? ` (${kept})` : ''}</summary><div class="pickgrid"><div class="grid">${choices.map(i => pickBox('k', i, i.keep)).join('')}</div></div></details></div>`;
+    $('sell').scrollTop = at;
+  }
+  $('sellbtn').onclick = () => { $('sell').showModal(); paintSell(); $('sell').scrollTop = 0; };
+  $('sell').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if ('close' in b.dataset) $('sell').close();
+    if (b.dataset.see) { $('sell').close(); openItem(b.dataset.see); }
+    if (b.dataset.keep) { const id = b.dataset.keep; keepItem(id, true).then(ok => ok && toast(`${nameOf(byId(id))} won’t be suggested again.`, () => keepItem(id, false))); }
+  });
+  $('sell').addEventListener('change', async e => {
+    const { id, value, checked } = e.target;
+    await keepItem(value, checked);
+    $(id)?.focus({ preventScroll: true }); // the list was redrawn under it
+  });
+  $('sell').addEventListener('close', () => { if (!toastEl.hidden) document.body.append(toastEl); $('sell').innerHTML = ''; });
+
   /* ---------- things to buy ---------- */
   let wants = [], wantOpen = '';
   const cleanWant = (id, d) => { const s = v => typeof v === 'string' ? v : ''; return { id, name: s(d.name), note: s(d.note), price: typeof d.price === 'number' ? d.price : null, bought: d.bought === true, addedAt: s(d.addedAt) }; };
@@ -1618,6 +1654,7 @@
     if (act === 'edit') editItem(id);
     if (act === 'delete') removeItem(id);
     if (act === 'pin') pinItem(id, b);
+    if (act === 'keep') { const on = !byId(id).keep; keepItem(id, on).then(ok => ok && toast(on ? 'It won’t be suggested for selling.' : 'It can be suggested for selling again.')); }
     if (act === 'replace') { replaceId = id; side = 'front'; $('onefile').click(); }
     if (act === 'addback') { replaceId = id; side = 'back'; $('onefile').click(); }
     if (act === 'addopen') { replaceId = id; side = 'open'; $('onefile').click(); }

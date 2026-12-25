@@ -138,6 +138,11 @@ select{color:var(--ink);appearance:none;background:#fff url("data:image/svg+xml,
 .closet h3 span{font:400 14px Figtree,system-ui,sans-serif;color:var(--soft);margin-left:6px}
 .closet .empty{padding:28px 0;color:var(--soft)}
 
+/* worth selling */
+.sells{list-style:none;margin:0 0 22px;padding:0}.sells li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:18px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.sells .pic{height:104px;padding:0}.sells h3{font-size:19px;margin-bottom:4px}.sells p{margin:0 0 2px;overflow-wrap:anywhere}.sells small{font-size:14px;color:var(--soft)}
+#sell .pickgrid{padding-top:8px}
+
 /* to buy */
 .buyadd{display:flex;gap:14px;align-items:center;padding:6px 0 10px}.buyadd input{flex:1}
 .wants{list-style:none;margin:0;padding:0}.wants li{border-bottom:1px solid var(--line)}
@@ -290,6 +295,7 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
       </div>
       <div id="filters" hidden></div>
       <div style="justify-content:space-between"><label class="sort">Sort by <select id="sort"><option value="type">Type</option><option value="most">Most worn</option><option value="least">Least worn</option><option value="stale">Not worn recently</option><option value="newest">Newest added</option><option value="colour">Colour</option><option value="cost">Cost per wear</option></select></label><span class="ends"><button id="clear" class="link" hidden>Clear</button><button id="pdf" class="link" hidden>Save as PDF</button></span></div>
+      <button class="link" id="sellbtn" hidden>Worth selling?</button>
       <label class="tick" id="gymtick" hidden><input type="checkbox" id="gymshow">Show gym clothes</label>
     </div>
     <div id="list"></div>
@@ -306,6 +312,7 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
 <dialog id="adder" aria-label="Add clothes"></dialog>
 <dialog id="entry" aria-label="Logged outfit"></dialog>
 <dialog id="extras" aria-label="Accessories"></dialog>
+<dialog id="sell" aria-label="Worth selling"></dialog>
 <dialog id="settings" aria-label="Settings"></dialog>
 <dialog id="rowfilter" aria-label="Filter this row"></dialog>
 <input id="files" type="file" accept="image/*" multiple hidden>
@@ -316,6 +323,7 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
 <script src="data.js"></script>
 <script src="samples.js"></script>
 <script src="images.js"></script>
+<script src="sell.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
