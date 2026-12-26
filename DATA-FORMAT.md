@@ -36,6 +36,7 @@ File names use only letters, numbers, `-` and `_`. An image id is 8 to 64 charac
 - `colours`: main one first, from `black`, `grey`, `white`, `off-white`, `cream`, `beige`, `tan`, `brown`, `navy`, `blue`, `light blue`, `green`, `olive`, `yellow`, `orange`, `red`, `burgundy`, `pink`, `purple`.
 - `occasions`: any of `everyday`, `night`, `interview`, and the sports `gym`, `golf`, `sport` (general). An item with only sports stays out of normal outfits and shows under Sport.
 - `warmth`: `light`, `medium`, `warm` or `""`.
+- `wornOn` (accessories, optional): `head`, `face`, `neck`, `wrist`, `hand`, `waist` or `carried`, which is where the outfit shows it. Missing or `""` means it's read from the name.
 - `price` is a number for one, or `null`. `owned` is how many identical ones there are. `gift` (optional) is `true` for something given to the owner: it shows as a gift, with no price or cost per wear.
 - The app reads the name for its pairing rules, so say so in it: "football shirt", "shorts", "check", "striped".
 - Pictures: `imageId` is the item cut out on a transparent background, trimmed to its edges, 1000px on its longest side. `thumbId` is the same at 480px. Both WebP, quality 90.
