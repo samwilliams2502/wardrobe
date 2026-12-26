@@ -42,6 +42,7 @@ File names use only letters, numbers, `-` and `_`. An image id is 8 to 64 charac
 - The app reads the name for its pairing rules, so say so in it: "football shirt", "shorts", "check", "striped".
 - Pictures: `imageId` is the item cut out on a transparent background, trimmed to its edges, 1000px on its longest side. `thumbId` is the same at 480px. Both WebP, quality 90.
 - Optional: `backImageId` (back view), `originalImageId` (before the background was removed), `pinned` (`true` puts it first in its row), `keep` (`true` means never suggest selling it), `neck` (`{"of": imageId, "l", "r", "t", "b"}`, the neck opening of a jumper or the whole collar of a top, as fractions of the picture).
+- `wornImageId` and `wornThumbId` (optional): a second picture, used only in the outfit, such as shoes seen from above when the main picture is from the side. Same sizes as `imageId` and `thumbId`. Everywhere else shows the main picture. `neck` and `opening` can be traced on it by giving its id in `of`.
 - Overshirts, optional: `openImageId` and `openThumbId` (worn open), `insideId` (a mask of the gap, same shape as the open view), `frontId` (its front panels alone), `buttoned` (`true` when worn done up).
 
 ## Adding an item
