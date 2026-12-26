@@ -71,6 +71,7 @@
     const v = n && n.of === imageId ? [n.l, n.r, n.t, n.b] : [];
     return v.length && v.every(x => typeof x === 'number' && x >= 0 && x <= 1) && n.r - n.l > .05 && n.b - n.t > .02 ? { of: n.of, l: n.l, r: n.r, t: n.t, b: n.b } : null;
   }
+  const asWorn = d => ({ ...d, imageId: d.wornImageId, useOriginal: false }); // outlines traced on the outfit picture instead of the main one
   // The outline of what shows inside a jacket's collar: its back, lining and label. It only counts for the picture it was traced on.
   const openingOf = d => { const o = d.opening, ok = o && o.of === d.imageId && Array.isArray(o.points) && o.points.length > 2 && o.points.length < 200 && o.points.every(p => Array.isArray(p) && p.length === 2 && p.every(v => v >= 0 && v <= 1)); return ok && !d.useOriginal ? o.points : null; };
   // Data from the store is untrusted: keep only the shapes the page knows.
@@ -80,8 +81,8 @@
       id, type: !has(TYPES, d.type) ? 'top' : idOk(d.openImageId) && (d.type === 'top' || d.type === 'layer') ? 'jumper' : d.type, name: s(d.name), warmth: has(WARMTH, d.warmth) ? d.warmth : '',
       colours: [].concat(d.colours || []).filter(c => has(COLOURS, c)), occasions: [].concat(d.occasions || []).filter(o => has(OCCASIONS, o)),
       brand: s(d.brand), size: s(d.size), price: typeof d.price === 'number' ? d.price : null, fitNotes: s(d.fitNotes), boughtWhere: s(d.boughtWhere), boughtWhen: s(d.boughtWhen),
-      imageId: idOk(d.imageId), thumbId: idOk(d.thumbId), originalImageId: idOk(d.originalImageId), backImageId: idOk(d.backImageId), openImageId: idOk(d.openImageId), openThumbId: idOk(d.openThumbId), insideId: idOk(d.insideId), frontId: idOk(d.frontId), useOriginal: !!d.useOriginal, buttoned: d.buttoned === true, pinned: d.pinned === true, keep: d.keep === true, gift: d.gift === true, wornOn: has(PLACES, d.wornOn) ? d.wornOn : '', owned: Number.isInteger(d.owned) && d.owned > 1 && d.owned < 100 ? d.owned : 1, addedAt: s(d.addedAt),
-      neck: neckOf(d), opening: openingOf(d),
+      imageId: idOk(d.imageId), thumbId: idOk(d.thumbId), originalImageId: idOk(d.originalImageId), backImageId: idOk(d.backImageId), openImageId: idOk(d.openImageId), openThumbId: idOk(d.openThumbId), insideId: idOk(d.insideId), frontId: idOk(d.frontId), wornImageId: idOk(d.wornImageId), wornThumbId: idOk(d.wornThumbId), useOriginal: !!d.useOriginal, buttoned: d.buttoned === true, pinned: d.pinned === true, keep: d.keep === true, gift: d.gift === true, wornOn: has(PLACES, d.wornOn) ? d.wornOn : '', owned: Number.isInteger(d.owned) && d.owned > 1 && d.owned < 100 ? d.owned : 1, addedAt: s(d.addedAt),
+      neck: neckOf(d), opening: openingOf(d), neckWorn: neckOf(asWorn(d)), openingWorn: openingOf(asWorn(d)),
     };
   }
 
@@ -565,7 +566,9 @@
     drawLook.pieces = pieces;
     layLook();
   }
-  const measure = set => Promise.all(set.map(async i => { const src = pic(i, true), front = i.open && i.frontId ? url(i.frontId) : ''; const { k, im, neck, hem, edge } = await shapeOf(src); const inside = i.open && i.insideId ? (await shapeOf(url(i.insideId))).im : null; if (front) await shapeOf(front); return { i, src, front, im, neck, edge, inside, ...sizeOf(i.over ? 'top' : i.type, k, nameOf(i), hem, placeOf(i)) }; }));
+  // An item can have a second picture just for the outfit, such as shoes from above. Until that's downloaded, the main one stands in.
+  const dressed = i => i.wornImageId && !i.open && assets.url(i.wornImageId) ? { ...i, imageId: i.wornImageId, thumbId: i.wornThumbId, useOriginal: false, neck: i.neckWorn, opening: i.openingWorn } : i;
+  const measure = set => Promise.all(set.map(dressed).map(async i => { const src = pic(i, true), front = i.open && i.frontId ? url(i.frontId) : ''; const { k, im, neck, hem, edge } = await shapeOf(src); const inside = i.open && i.insideId ? (await shapeOf(url(i.insideId))).im : null; if (front) await shapeOf(front); return { i, src, front, im, neck, edge, inside, ...sizeOf(i.over ? 'top' : i.type, k, nameOf(i), hem, placeOf(i)) }; }));
   function layLook() {
     const box = $('stage'), pieces = drawLook.pieces || [];
     if (pieces.length) { lay(box, pieces); lay($('mini'), pieces); }
@@ -623,7 +626,8 @@
     if (column.length) for (const p of [...at('face'), ...at('head')]) { put(p, mid - p.w / 2, up - p.h); up = p.y - 3; }
     if (outer) at('neck').forEach((p, n) => put(p, mid - p.w / 2, 1 + n * 4));
     if (bottoms) for (const p of at('waist')) {
-      if (p.w > p.h * 2.5) { const w = bottoms.w * .8; p.h *= w / p.w; p.w = w; } // a belt laid out straight spans the waistband
+      const [w, h] = p.full ??= [p.w, p.h];
+      if (w > h * 2.5) { const [l, r] = bottoms.im ? spanOf(bottoms, 7 / bottoms.h, 11 / bottoms.h) : [.1, .9]; p.w = bottoms.w * (r - l) + 1; p.h = h * p.w / w; } // a belt laid out straight spans the waistband
       put(p, mid - p.w / 2, bottoms.y + 9 - p.h / 2);
     }
     if (cuffs) {
@@ -1017,7 +1021,7 @@
     editing = null;
     const d = $('item'), row = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : '';
     // Every picture of the item, one under the other.
-    const views = [[pic(i, true), i.openImageId ? 'Buttoned' : 'Front'], i.openImageId && [url(i.openImageId), 'Open'], i.backImageId && [url(i.backImageId), 'Back']].filter(Boolean);
+    const views = [[pic(i, true), i.openImageId ? 'Buttoned' : i.wornImageId && !i.backImageId ? 'In the rows' : 'Front'], i.openImageId && [url(i.openImageId), 'Open'], i.backImageId && [url(i.backImageId), 'Back'], i.wornImageId && [url(i.wornImageId), 'In outfits']].filter(Boolean);
     d.dataset.id = id;
     d.innerHTML = head('') + `<div class="sheet split"><div class="big${views.length > 1 ? ' views' : ''}">${views.map(([src, label]) => `<figure><img class="cloth" src="${esc(src)}" alt="${esc(nameOf(i) + (views.length > 1 ? ', ' + label.toLowerCase() : ''))}">${views.length > 1 ? `<figcaption>${label}</figcaption>` : ''}</figure>`).join('')}</div><div>
       <h2 class="name">${esc(nameOf(i))}</h2><p class="kind">${i.openImageId ? 'Overshirt' : TYPES[i.type][1]}${i.sample ? ', sample' : ''}</p>
@@ -1040,19 +1044,22 @@
     const src = g ? (editing.v.useOriginal && g.original ? g.originalUrl : g.fullUrl) : pic({ ...i, useOriginal: editing.v.useOriginal }, true);
     const swap = g ? g.original : i.originalImageId, b = editing.back;
     const back = b ? b.fullUrl : b === null || !i.backImageId ? '' : url(i.backImageId);
+    const w = editing.worn, inOutfit = w ? w.fullUrl : w === null || !i.wornImageId ? '' : url(i.wornImageId);
     const o = editing.open, open = o ? o.fullUrl : o === null || !i.openImageId ? '' : url(i.openImageId);
     d.innerHTML = head('Edit', 'Cancel') + `<div class="sheet split"><div><div class="big"><img class="cloth" src="${esc(src)}" alt=""></div>
       <p class="hint">${g?.kind === 'other' ? 'This picture has a background, so it will show as a block. One with a transparent background looks better.' : ''}</p>
       <div class="acts"><button class="link" data-act="replace">Replace image</button>${swap ? `<button class="link" data-act="swap">${editing.v.useOriginal ? 'Remove the background' : 'Put the background back'}</button>` : ''}</div>
       ${back ? `<div class="backpic"><img class="cloth" src="${esc(back)}" alt="Back view"></div>` : ''}
       <div class="acts"><button class="link" data-act="addback">${back ? 'Replace back view' : 'Add back view'}</button>${back ? '<button class="link" data-act="dropback">Remove back view</button>' : ''}</div>
+      ${inOutfit ? `<div class="backpic"><img class="cloth" src="${esc(inOutfit)}" alt="Picture for outfits"></div>` : ''}
+      <div class="acts"><button class="link" data-act="addworn">${inOutfit ? 'Replace outfit picture' : 'Use another picture in outfits'}</button>${inOutfit ? '<button class="link" data-act="dropworn">Remove outfit picture</button>' : ''}</div>
       ${i.type === 'jumper' ? `${open ? `<div class="backpic"><img class="cloth" src="${esc(open)}" alt="Open view"></div>` : '<p class="hint">For an overshirt you also wear open over a tee, add a picture of it open.</p>'}
       <div class="acts"><button class="link" data-act="addopen">${open ? 'Replace open view' : 'Add open view'}</button>${open ? '<button class="link" data-act="dropopen">Remove open view</button>' : ''}</div>` : ''}</div>
       <form class="fields" id="editform">${mainFields('e', editing.v)}${moreFields('e', editing.v)}<p class="err" role="alert"></p><div class="acts"><button class="main">Save changes</button></div></form></div>`;
     if (!d.open) d.showModal();
   }
   async function saveEdit() {
-    const { id, v, img, back, open } = editing, d = $('item'), err = d.querySelector('.err'), btn = d.querySelector('.main'), old = byId(id), { error, record } = toRecord(v);
+    const { id, v, img, back, open, worn: dress } = editing, d = $('item'), err = d.querySelector('.err'), btn = d.querySelector('.main'), old = byId(id), { error, record } = toRecord(v);
     if (error) { err.textContent = error; return; }
     if (!old) { err.textContent = 'This item was deleted on another device.'; return; }
     if (busy) return;
@@ -1066,7 +1073,12 @@
         const up = open && await uploadAll({ full: open.full, thumb: open.thumb, up: open.up ||= {} });
         record.openImageId = up ? up.imageId : ''; record.openThumbId = up ? up.thumbId : ''; record.insideId = record.frontId = '';
       }
+      if (dress !== undefined) {
+        const up = dress && await uploadAll({ full: dress.full, thumb: dress.thumb, up: dress.up ||= {} });
+        record.wornImageId = up ? up.imageId : ''; record.wornThumbId = up ? up.thumbId : '';
+      }
       await db.doc('items/' + id).update(record);
+      if (dress !== undefined) dropAssets([old.wornImageId, old.wornThumbId]);
       if (open !== undefined) dropAssets([old.openImageId, old.openThumbId, old.insideId, old.frontId]);
       if (img) dropAssets([old.imageId, old.thumbId, old.originalImageId]);
       if (back !== undefined) dropAssets([old.backImageId]);
@@ -1093,7 +1105,7 @@
     // The pictures go only once Undo has passed.
     toast(`${nameOf(i)} deleted.`, async () => {
       try { await db.doc('items/' + id).set(record); toast('Restored.'); } catch (e) { toast(dbMessage(e)); }
-    }, () => dropAssets([i.imageId, i.thumbId, i.originalImageId, i.backImageId, i.openImageId, i.openThumbId, i.insideId, i.frontId]));
+    }, () => dropAssets([i.imageId, i.thumbId, i.originalImageId, i.backImageId, i.openImageId, i.openThumbId, i.insideId, i.frontId, i.wornImageId, i.wornThumbId]));
   }
 
   /* ---------- adding ---------- */
@@ -1804,13 +1816,15 @@
     if (act === 'addback') { replaceId = id; side = 'back'; $('onefile').click(); }
     if (act === 'addopen') { replaceId = id; side = 'open'; $('onefile').click(); }
     if (act === 'dropopen') { editing.open = null; paintEdit(); }
+    if (act === 'addworn') { replaceId = id; side = 'worn'; $('onefile').click(); }
+    if (act === 'dropworn') { editing.worn = null; paintEdit(); }
     if (act === 'dropback') { editing.back = null; paintEdit(); }
     if (act === 'swap') { editing.v.useOriginal = !editing.v.useOriginal; paintEdit(); }
   });
   $('onefile').onchange = async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
-    try { const g = await load(f); if (editing?.id !== replaceId) editItem(replaceId); if (side === 'back' || side === 'open') editing[side] = g; else { editing.img = g; editing.v.useOriginal = false; } paintEdit(); } catch (x) { toast(x.message); }
+    try { const g = await load(f); if (editing?.id !== replaceId) editItem(replaceId); if (['back', 'open', 'worn'].includes(side)) editing[side] = g; else { editing.img = g; editing.v.useOriginal = false; } paintEdit(); } catch (x) { toast(x.message); }
   };
   $('item').addEventListener('input', e => { if (editing) read(e, editing.v); });
   $('item').addEventListener('submit', e => { e.preventDefault(); saveEdit(); });

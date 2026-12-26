@@ -9,9 +9,9 @@
 // The repo holds one JSON file per document and one file per picture: see DATA-FORMAT.md.
 {
   const KINDS = ['items', 'wears', 'orders', 'settings', 'wants'];
-  const PICTURES = ['imageId', 'thumbId', 'originalImageId', 'backImageId', 'openImageId', 'openThumbId', 'insideId', 'frontId'];
+  const PICTURES = ['imageId', 'thumbId', 'originalImageId', 'backImageId', 'openImageId', 'openThumbId', 'insideId', 'frontId', 'wornImageId', 'wornThumbId'];
   // Fields that only make sense together: an edit to one side of a conflict brings its whole group.
-  const TOGETHER = [['imageId', 'thumbId', 'originalImageId', 'useOriginal', 'neck'], ['openImageId', 'openThumbId', 'insideId', 'frontId']];
+  const TOGETHER = [['imageId', 'thumbId', 'originalImageId', 'useOriginal', 'neck'], ['openImageId', 'openThumbId', 'insideId', 'frontId'], ['wornImageId', 'wornThumbId']];
   const EXT = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }, MIME = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
   const LINK = 'wardrobe.link', API = 'https://api.github.com';
 
