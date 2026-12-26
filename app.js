@@ -1,9 +1,10 @@
 {
-  const TYPES = { top: ['Tops', 'Top'], jumper: ['Jumpers & overshirts', 'Jumper'], bottoms: ['Bottoms', 'Bottoms'], shoes: ['Shoes', 'Shoes'], layer: ['Layers', 'Layer'], accessory: ['Accessories', 'Accessory'] };
+  const TYPES = { top: ['Tops', 'Top'], jumper: ['Jumpers & overshirts', 'Jumper'], bottoms: ['Bottoms', 'Bottoms'], shoes: ['Shoes', 'Shoes'], accessory: ['Accessories', 'Accessory'], layer: ['Coats & jackets', 'Jacket'] };
   const COLOURS = { black: '#1b1b1b', grey: '#8c8f93', white: '#fff', 'off-white': '#f3f1ea', cream: '#efe6d3', beige: '#d8c4a0', tan: '#b88550', brown: '#6d472c', navy: '#26324a', blue: '#2f62b5', 'light blue': '#b4cde8', green: '#1f6a4a', olive: '#6a6b42', yellow: '#e8c33a', orange: '#d9772b', red: '#b5302a', burgundy: '#6a1f2d', pink: '#e4a5b4', purple: '#6b4a8c' };
-  const OCCASIONS = { everyday: 'Everyday', night: 'Night out or date', interview: 'Interview or networking', gym: 'Gym' };
+  const OCCASIONS = { everyday: 'Everyday', night: 'Night out or date', interview: 'Interview or networking', gym: 'Gym', golf: 'Golf', sport: 'General sport' };
+  const SPORTS = ['gym', 'golf', 'sport'];  // the occasions with their own rows and outfit, kept apart from everyday clothes
   const WARMTH = { light: 'Light', medium: 'Medium', warm: 'Warm' };
-  const HOME = ['top', 'jumper', 'bottoms', 'shoes'];
+  const HOME = ['top', 'jumper', 'bottoms', 'shoes', 'accessory', 'layer']; // the rows, in order
   const WEATHER = { cold: 'Cold', mild: 'Mild', warm: 'Warm', wet: 'Wet' };
 
   const $ = id => document.getElementById(id);
@@ -17,13 +18,13 @@
   let items = [], real = false;          // real: the store has answered and holds at least one item
   let answered = false;                  // the store has confirmed what it holds
   const saved = store.get('outfit') || {};
-  // Everyday and gym outfits each keep their own picks and locks. The app always opens on everyday.
-  const outfits = { gym: { picks: {}, locks: {}, off: { jumper: true }, ...saved.gym } };
-  // Rows whose piece is taken off. "No jumper" used to be a pick of its own.
-  const offOf = o => ({ ...o.off, ...(o.picks?.jumper === 'none' ? { jumper: true } : {}) });
-  let gym = false, picks = { ...saved.picks }, locks = { ...saved.locks }, off = offOf(saved);
+  // Everyday and each sport keep their own picks and locks. The app always opens on everyday.
+  const outfits = Object.fromEntries(SPORTS.map(k => [k, { picks: {}, locks: {}, off: { jumper: true, layer: true }, ...saved[k] }]));
+  // Rows whose piece is taken off. "No jumper" used to be a pick of its own, and jackets a row to be added.
+  const offOf = o => ({ ...(o.off || { layer: true }), ...(o.picks?.jumper === 'none' ? { jumper: true } : {}), ...('layerOn' in o ? { layer: !o.layerOn } : {}) });
+  let sport = '', picks = { ...saved.picks }, locks = { ...saved.locks }, off = offOf(saved);
   const idList = v => [].concat(v || []).filter(x => typeof x === 'string');
-  let layerOn = !!saved.layerOn, extras = idList(saved.extras), active = 'top';
+  let extras = idList(saved.extras), active = 'top';
   // Which pairings Shuffle and the suggestions avoid. Everyone can switch them off in Settings.
   const RULES = { football: 'Keep football shirts away from jumpers, overshirts and smart clothes', heavy: 'No heavy coat over just a light top, and no shorts with thick knits or coats', patterns: 'Go easy on two patterns together' };
   let rules = {};
@@ -37,13 +38,13 @@
   let drafts = [], editing = null, busy = false;
 
   const keep = () => {
-    outfits[gym ? 'gym' : 'everyday'] = { picks, locks, off, layerOn, extras };
-    if (real) store.set('outfit', { ...outfits.everyday, gym: outfits.gym });
+    outfits[sport || 'everyday'] = { picks, locks, off, extras };
+    if (real) { const { everyday, ...rest } = outfits; store.set('outfit', { ...everyday, ...rest }); }
   };
   const byId = id => items.find(i => i.id === id);
   const nameOf = i => i.name || TYPES[i.type][1];
   const ofType = t => items.filter(i => i.type === t);
-  const forGym = i => i.occasions.includes('gym'), gymOnly = i => forGym(i) && i.occasions.length === 1;
+  const sportOnly = i => i.occasions.length > 0 && i.occasions.every(o => SPORTS.includes(o));
   // A shirt with an open view is an overshirt. It sits in Jumpers and goes over the top, open or buttoned up.
   const isOpen = i => !!i.openImageId && !i.buttoned;
   const look = (i, open = isOpen(i)) => !i?.openImageId ? i : !open ? { ...i, over: true }
@@ -54,8 +55,8 @@
     i.buttoned = !open;
     db.doc('items/' + id).update({ buttoned: !open }).catch(e => toast(dbMessage(e)));
   }
-  const inRow = t => ofType(t).map(i => look(i)).filter(i => gym ? forGym(i) : !gymOnly(i)); // gym-only pieces stay out of everyday outfits
-  const isOff = t => t === 'layer' ? !layerOn : !!off[t];
+  const inRow = t => ofType(t).map(i => look(i)).filter(i => sport ? i.occasions.includes(sport) : !sportOnly(i)); // sport-only pieces stay out of everyday outfits
+  const isOff = t => !!off[t];
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; // until a picture has been downloaded
   const url = id => assets.url(id) || BLANK;
   const pic = (i, big) => i.image || (i.useOriginal && i.originalImageId ? url(i.originalImageId) : assets.url(big ? i.imageId : i.thumbId) || url(i.imageId));
@@ -106,7 +107,7 @@
   let toastTimer, toastEnd;
   // Repainting a sheet throws out the message sitting in it: put it back.
   const toastHome = new MutationObserver(() => { if (!toastEl.isConnected) (document.querySelector('dialog[open]') || document.body).append(toastEl); });
-  for (const id of ['item', 'adder', 'entry', 'extras', 'settings']) toastHome.observe($(id), { childList: true });
+  for (const id of ['item', 'adder', 'entry', 'settings']) toastHome.observe($(id), { childList: true });
   function toast(text, undo, end, label = 'Undo') {
     clearTimeout(toastTimer); toastEnd?.(); toastEnd = end;
     const t = toastEl; t.textContent = ''; t.append(text); t.hidden = false;
@@ -129,9 +130,9 @@
   const lockIcon = on => `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7"/><path d="${on ? 'M5 7V5a3 3 0 016 0v2' : 'M5 7V4.5a3 3 0 015.8-1'}"/></svg>`;
 
   function buildRows() {
-    $('rows').innerHTML = `<div class="slot"><button id="layerbtn" class="link">+ Layer</button><button id="extrabtn" class="link"></button><button id="gymbtn" class="link" hidden></button></div>` + ['layer', ...HOME].map(t => `
+    $('rows').innerHTML = `<div class="slot"></div>` + HOME.map(t => `
       <section class="row" data-row="${t}" aria-label="${TYPES[t][0]}">
-        <div class="rowhead"><h2>${t === 'layer' ? 'Layer' : esc(TYPES[t][0])}&nbsp;<span class="num"></span></h2>
+        <div class="rowhead"><h2>${esc(TYPES[t][0])}&nbsp;<span class="num"></span></h2>
           <button class="step" data-step="-1" aria-label="Previous">‹</button><button class="step" data-step="1" aria-label="Next">›</button>
           ${t === 'jumper' ? '<button class="swap" hidden></button>' : ''}<button data-filter></button><button data-lock></button><button data-off></button></div>
         <ul class="track" tabindex="0" aria-label="${TYPES[t][0]}, use left and right arrow keys"></ul>
@@ -153,9 +154,6 @@
   }
   function select(t) { active = t; }
   function paintControls() {
-    $('layerbtn').hidden = layerOn;
-    rowEls.layer.el.hidden = !layerOn;
-    $('rows').classList.toggle('layered', layerOn);
     for (const t in rowEls) {
       const b = rowEls[t].el.querySelector('[data-lock]');
       b.innerHTML = lockIcon(locks[t]);
@@ -167,12 +165,13 @@
       const o = rowEls[t].el.querySelector('[data-off]');
       o.innerHTML = isOff(t) ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
       o.title = isOff(t) ? 'Put it back on' : 'Take it off';
-      o.setAttribute('aria-label', isOff(t) ? `Put the ${t} back on` : `Take the ${t} off`);
+      o.setAttribute('aria-label', (isOff(t) ? 'Put back on: ' : 'Take off: ') + TYPES[t][0].toLowerCase());
       paintRow(t);
     }
   }
   function paintRow(t) {
     const r = rowEls[t], n = r.ids.indexOf(now[t]);
+    if (t === 'accessory') return paintExtras();
     r.el.querySelectorAll('.step').forEach(b => { b.hidden = r.ids.length < 2; b.disabled = !!locks[t] || !r.ids[n + +b.dataset.step]; });
     if (t !== 'jumper') return;
     const s = r.el.querySelector('.swap'), i = byId(now[t]);
@@ -185,30 +184,47 @@
 
   const pickBox = (p, i, on) => `<label><input type="checkbox" id="${p}-i-${esc(i.id)}" data-k="itemIds" value="${esc(i.id)}" ${on ? 'checked' : ''}><span class="pic"><img class="cloth" src="${esc(pic(i))}" alt=""></span><span class="cap"><b>${esc(nameOf(i))}</b></span></label>`;
 
-  function setGym(on) {
-    if (gym === on) return;
+  // Any number of accessories can be on at once, so a tap puts one on or takes it off, and the arrows only move the row along.
+  function paintExtras() {
+    const r = rowEls.accessory, on = worn().map(i => i.id), over = reach(r) > 0;
+    [...r.track.children].forEach((li, n) => { const is = on.includes(r.ids[n]); li.classList.toggle('on', is); li.firstElementChild.setAttribute('aria-pressed', is); });
+    r.el.querySelectorAll('.step').forEach(b => { b.hidden = !over; });
+    r.el.querySelector('[data-off]').hidden = !r.ids.some(id => extras.includes(id));
+  }
+  function wearExtra(id) {
+    if (isOff('accessory')) { delete off.accessory; extras = [id]; }
+    else extras = extras.includes(id) ? extras.filter(x => x !== id) : [...extras, id];
+    paintControls(); keep(); drawLook();
+  }
+  // Everyday clothes, or one sport's.
+  let choosing = false;
+  function paintSport() {
+    const html = choosing || sport ? ['', ...SPORTS].map(k => `<button data-sport="${k}" aria-pressed="${k === sport}">${k ? OCCASIONS[k] : 'Everyday'}</button>`).join('')
+      : '<button class="link" data-sport="choose" aria-expanded="false">Sport</button>', slot = $('rows').querySelector('.slot');
+    if (slot.sig !== html) { slot.innerHTML = html; slot.sig = html; }
+  }
+  function setSport(to) {
+    if (sport === to) return;
     keep();
-    gym = on;
-    const o = outfits[on ? 'gym' : 'everyday'];
-    picks = { ...o.picks }; locks = { ...o.locks }; off = offOf(o); layerOn = !!o.layerOn; extras = idList(o.extras); rowFilter = {};
+    sport = to;
+    const o = outfits[to || 'everyday'];
+    picks = { ...o.picks }; locks = { ...o.locks }; off = offOf(o); extras = idList(o.extras); rowFilter = {};
     for (const t in rowEls) { clearTimeout(rowEls[t].timer); rowEls[t].hand = false; }
     paintControls();
     renderRows();
     keep();
   }
   function renderRows() {
-    const any = items.some(forGym);
-    if (gym && !any) return setGym(false);
-    $('gymbtn').hidden = !any;
-    $('gymbtn').textContent = gym ? 'Back to everyday clothes' : 'Gym clothes';
+    const kind = sport ? (sport === 'sport' ? 'sport' : OCCASIONS[sport].toLowerCase()) + ' ' : '';
+    paintSport();
     for (const t in rowEls) {
-      const r = rowEls[t], all = inRow(t), on = filtering(t), list = all.filter(i => !on || matches(t, i) || (locks[t] && i.id === picks[t])), sig = answered + '' + gym + on + all.length + JSON.stringify(list.map(i => [i.id, nameOf(i), pic(i), i.pinned, i.owned]));
-      if (sig === r.sig) { now[t] = picks[t]; place(t); continue; }
+      const r = rowEls[t], all = inRow(t), on = filtering(t), list = all.filter(i => !on || matches(t, i) || (locks[t] && i.id === picks[t])), sig = answered + '' + sport + on + all.length + JSON.stringify(list.map(i => [i.id, nameOf(i), pic(i), i.pinned, i.owned]));
+      if (sig === r.sig) { now[t] = picks[t]; paintRow(t); place(t); continue; }
       r.sig = sig;
       r.ids = list.map(i => i.id);
       r.track.innerHTML = list.map(i => `<li>${tile(i, '', true)}</li>`).join('');
       r.track.hidden = !list.length;
-      r.el.querySelector('[data-lock]').hidden = r.el.querySelector('[data-off]').hidden = !all.length;
+      r.el.querySelector('[data-lock]').hidden = !all.length || t === 'accessory'; r.el.querySelector('[data-off]').hidden = !all.length;
       const f = r.el.querySelector('[data-filter]');
       r.el.querySelector('.num').textContent = on || !all.length ? '' : `(${all.length})`; // the filter shows its own count
       f.hidden = all.length < 2; f.classList.toggle('in', on);
@@ -216,8 +232,8 @@
       f.setAttribute('aria-label', `Filter ${TYPES[t][0].toLowerCase()}${on ? `, showing ${list.length} of ${all.length}` : ''}`); f.title = 'Filter';
       const blank = r.el.querySelector('.blank');
       blank.hidden = !!list.length || !answered;
-      blank.textContent = all.length ? 'Nothing matches this filter.' : t === 'layer' ? `No ${gym ? 'gym ' : ''}jackets or coats yet.` : `No ${gym ? 'gym ' : ''}${TYPES[t][0].toLowerCase().replace(' & ', ' or ')} yet.`;
-      if (r.ids.length && !r.ids.includes(picks[t])) picks[t] = list[0].id;
+      blank.textContent = all.length ? 'Nothing matches this filter.' : `No ${kind}${TYPES[t][0].toLowerCase().replace(' & ', ' or ')} yet.` + (sport && t === 'top' ? ` To add some, edit a piece and tick ${OCCASIONS[sport]}.` : '');
+      if (t !== 'accessory' && r.ids.length && !r.ids.includes(picks[t])) picks[t] = list[0].id;
       r.shown = -1;
       now[t] = picks[t];
       paintRow(t);
@@ -261,6 +277,7 @@
   const reach = r => { const m = r.track.scrollWidth - r.track.clientWidth; return m > 1 ? m : 0; };
   function place(t, smooth) {
     const r = rowEls[t], n = r.ids.indexOf(picks[t]);
+    if (t === 'accessory') return paintExtras();
     if (n < 0 || !r.track.clientWidth) return; // hidden rows have no width: they are placed when they appear
     mark(r, n);
     r.reach = reach(r);
@@ -278,7 +295,7 @@
     const r = rowEls[t];
     clearTimeout(r.timer);
     r.timer = setTimeout(() => {
-      if (r.held) return;
+      if (r.held || t === 'accessory') return;
       const slid = r.hand;
       r.hand = false;
       if (picks[t] !== now[t]) { picks[t] = now[t]; keep(); }
@@ -293,7 +310,7 @@
   }
   function onSlide(t) {
     const r = rowEls[t];
-    if (!r.track.clientWidth || r.ids.length < 2) return;
+    if (t === 'accessory' || !r.track.clientWidth || r.ids.length < 2) return;
     settle(t);
     if (reach(r) !== r.reach) return place(t); // the window changed size, nobody slid
     if (!r.hand) return; // moving to a pick that's already made
@@ -308,11 +325,12 @@
     clearTimeout(rowEls[t].timer);
     rowEls[t].hand = false;
     picks[t] = now[t] = id;
-    if (isOff(t)) { if (t === 'layer') layerOn = true; else delete off[t]; paintControls(); }
+    if (isOff(t)) { delete off[t]; paintControls(); }
     keep(); paintRow(t); place(t, smooth); drawLook();
   }
   function move(t, by) {
     const r = rowEls[t], n = r.ids.indexOf(picks[t]) + by;
+    if (t === 'accessory') { r.track.scrollBy({ left: by * (r.track.children[0]?.getBoundingClientRect().width || 0), behavior: calm.matches ? 'instant' : 'smooth' }); return; }
     if (!locks[t] && n >= 0 && n < r.ids.length) setPick(t, r.ids[n], true);
   }
   /* ---------- the order of each category ---------- */
@@ -324,7 +342,7 @@
       || (place.get(a.id) === place.get(b.id) ? 0 : place.get(a.id) - place.get(b.id))
       || (orders[a.type] ? a.addedAt.localeCompare(b.addedAt) : b.addedAt.localeCompare(a.addedAt)) || a.id.localeCompare(b.id));
   }
-  // ids is the new order of what was on show. Pieces hidden by a filter or by gym mode keep their places around them.
+  // ids is the new order of what was on show. Pieces hidden by a filter or a sport keep their places around them.
   async function saveOrder(type, ids) {
     const shown = new Set(ids), before = orders[type];
     let n = 0;
@@ -427,9 +445,9 @@
   const HEAT = { light: 0, medium: 1, warm: 2 };
   // How wrong an outfit is. The silly pairings cost most and are only ever used when locks force them.
   // The softer rules only make a pairing rarer: one shuffle in three ignores them, so it stays varied.
-  function clashes(set, soft, sport = gym) {
+  function clashes(set, soft, playing = sport) {
     const of = t => set.find(i => i.type === t), top = of('top'), over = of('jumper'), layer = of('layer'), bottoms = of('bottoms'), heat = i => HEAT[i?.warmth];
-    const uses = set.map(i => i.occasions.filter(o => sport === (o === 'gym'))).filter(l => l.length);
+    const uses = set.map(i => i.occasions.filter(o => playing ? o === playing : !SPORTS.includes(o))).filter(l => l.length);
     let bad = 0;
     if (rule('football') && top && over && isFootball(top)) bad += 8;
     if (rule('football') && set.some(isFootball) && set.some(i => i.type !== 'accessory' && isSmart(i))) bad += 8;
@@ -446,7 +464,7 @@
   function shuffle() {
     // Now and then it leaves the jumper off, which is when football shirts get their turn. A jumper taken off by hand stays off.
     const bareable = !locks.jumper && off.jumper !== true && !isOff('top') && rowEls.jumper.ids.length > 0;
-    const free = Object.keys(rowEls).filter(t => !locks[t] && rowEls[t].ids.length > 0 && (!isOff(t) || (t === 'jumper' && bareable))), pieces = new Map(items.map(i => [i.id, i]));
+    const free = Object.keys(rowEls).filter(t => t !== 'accessory' && !locks[t] && rowEls[t].ids.length > 0 && (!isOff(t) || (t === 'jumper' && bareable))), pieces = new Map(items.map(i => [i.id, i]));
     if (!free.length) return;
     const fixed = outfit().filter(i => i.type !== 'accessory' && !free.includes(i.type));
     const now = free.map(t => isOff(t) ? null : picks[t]);
@@ -467,7 +485,7 @@
     });
   }
   /* ---------- the outfit, laid out flat ---------- */
-  const worn = () => inRow('accessory').filter(i => extras.includes(i.id)); // the accessories in this outfit
+  const worn = () => isOff('accessory') ? [] : inRow('accessory').filter(i => extras.includes(i.id)); // the accessories in this outfit
   const outfit = () => ['top', 'jumper', 'layer', 'bottoms', 'shoes'].filter(t => !isOff(t)).map(t => inRow(t).find(i => i.id === now[t])).filter(Boolean).concat(worn());
   const shapes = new Map(); // picture address -> height over width, a neckline guess, and the shape of the hem
   const shapeOf = src => shapes.has(src) ? shapes.get(src) : new Promise(ok => {
@@ -530,8 +548,7 @@
   }
   let lookRun = 0;
   async function drawLook() {
-    const run = ++lookRun, set = outfit(), n = worn().length;
-    $('extrabtn').textContent = n ? `Accessories (${n})` : '+ Accessories';
+    const run = ++lookRun, set = outfit();
     paintWear();
     const pieces = await measure(set);
     if (run !== lookRun) return; // the row has moved on
@@ -718,25 +735,14 @@
   stageSize.observe($('stage'));
   stageSize.observe($('mini'));
 
-  function paintExtras() {
-    const l = inRow('accessory');
-    $('extras').innerHTML = head('Accessories', 'Done') + `<div class="sheet">${l.length ? `<p class="hint">Choose as many as you’re wearing. Shuffle leaves them alone.</p><div class="pickgrid"><div class="grid">${l.map(i => pickBox('x', i, extras.includes(i.id))).join('')}</div></div>`
-      : `<p>No ${gym ? 'gym ' : ''}accessories yet. Add hats, scarves, belts, bags or watches like any other piece, and choose Accessory as the type.</p><div class="acts" style="margin-top:16px"><button class="main" data-addone>Add clothes</button></div>`}</div>`;
-  }
   function useInOutfit(i, type = i.type) {
     delete rowFilter[type];
-    if (gym ? !forGym(i) : gymOnly(i)) setGym(!gym);
-    if (i.type === 'accessory') {
-      if (!extras.includes(i.id)) extras = [...extras, i.id];
-      keep(); drawLook(); $('item').close(); show(wideScreen.matches ? 'home' : 'look');
-      return;
-    }
-    if (type === 'layer') { layerOn = true; paintControls(); }
+    if (sport ? !i.occasions.includes(sport) : sportOnly(i)) setSport(sportOnly(i) ? i.occasions[0] : '');
     renderRows();
     $('item').close();
     show('home');
     select(type);
-    setPick(type, i.id);
+    if (type !== 'accessory') setPick(type, i.id); else if (isOff(type) || !extras.includes(i.id)) wearExtra(i.id);
     rowEls[type].el.scrollIntoView({ block: 'nearest' });
   }
 
@@ -761,16 +767,16 @@
     const q = $('q').value.trim().toLowerCase(), sort = $('sort').value, on = Object.values(filter).filter(Boolean).length;
     $('filterbtn').textContent = on ? `Filter (${on})` : 'Filter';
     $('clear').hidden = !on && !q;
-    // Gym-only clothes stay hidden until ticked, or until the occasion filter asks for them.
-    const showGym = $('gymshow').checked || filter.occasion === 'gym';
+    // Sport-only clothes stay hidden until ticked, or until the occasion filter asks for them.
+    const showSport = $('sportshow').checked || SPORTS.includes(filter.occasion);
     paintSell();
-    $('gymtick').hidden = !items.some(gymOnly);
+    $('sporttick').hidden = !items.some(sportOnly);
     let list = items.filter(i => (!q || (nameOf(i) + ' ' + (i.brand || '')).toLowerCase().includes(q))
       && (!filter.type || i.type === filter.type) && (!filter.colour || i.colours.includes(filter.colour))
       && (!filter.occasion || i.occasions.includes(filter.occasion)) && (!filter.warmth || i.warmth === filter.warmth)
       && (!filter.brand || (i.brand || '').trim().toLowerCase() === filter.brand));
     const found = list.length;
-    if (!showGym) list = list.filter(i => !gymOnly(i));
+    if (!showSport) list = list.filter(i => !sportOnly(i));
     const keys = Object.keys(COLOURS), c = i => i.colours.length ? keys.indexOf(i.colours[0]) : 99;
     if (sort === 'newest') list = [...list].sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''));
     if (sort === 'colour') list = [...list].sort((a, b) => c(a) - c(b));
@@ -782,7 +788,7 @@
     const sub = i => i.sample || !wearsReady ? '' : sort === 'most' || sort === 'least' ? times(w(i).n) : sort === 'stale' ? (w(i).last ? 'Last worn ' + dateText(w(i).last, true) : 'Not worn yet')
       : sort === 'cost' ? (i.gift ? 'Gift' : !priced(i) ? 'No price' : costOf(i) == null ? 'Not worn yet' : money(costOf(i)) + ' a wear') : '';
     const grid = l => `<ul class="grid">${l.map(i => `<li>${tile(i, sub(i))}</li>`).join('')}</ul>`;
-    const html = !answered && !items.length ? '' : !list.length ? `<p class="empty">${found ? 'Only gym clothes match. Tick “Show gym clothes” to see them.' : 'Nothing matches. Clear the search or filters to see everything.'}</p>`
+    const html = !answered && !items.length ? '' : !list.length ? `<p class="empty">${found ? 'Only sport clothes match. Tick “Show sport clothes” to see them.' : 'Nothing matches. Clear the search or filters to see everything.'}</p>`
       : sort === 'type' ? Object.keys(TYPES).map(t => { const l = list.filter(i => i.type === t); return l.length ? `<h3>${TYPES[t][0]}<span>(${l.length})</span></h3>` + grid(l) : ''; }).join('')
       : `<h3>${list.length} ${list.length === 1 ? 'item' : 'items'}</h3>` + grid(list);
     if (renderCloset.html !== html) { $('list').innerHTML = html; renderCloset.html = html; }
@@ -814,8 +820,8 @@
     making = true; paintPdf();
     try {
       if (!window.wardrobePdf) await new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: 'print/pdf.js', onload: ok, onerror: no })));
-      const card = i => ({ name: nameOf(i), src: pic(i, true), lines: pdfLines(i) }), usual = t => ofType(t).filter(i => !gymOnly(i));
-      const sections = [...Object.keys(TYPES).map(t => ({ title: TYPES[t][0], items: usual(t).map(card) })), { title: 'Gym clothes', items: items.filter(gymOnly).map(card) }].filter(s => s.items.length);
+      const card = i => ({ name: nameOf(i), src: pic(i, true), lines: pdfLines(i) }), usual = t => ofType(t).filter(i => !sportOnly(i));
+      const sections = [...Object.keys(TYPES).map(t => ({ title: TYPES[t][0], items: usual(t).map(card) })), { title: 'Sport clothes', items: items.filter(sportOnly).map(card) }].filter(s => s.items.length);
       const data = await window.wardrobePdf({ sections, count: items.length === 1 ? '1 item' : items.length + ' items', date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) });
       await giveFile(data, `Wardrobe ${today()}.pdf`, 'PDF');
     } catch (e) {
@@ -830,7 +836,7 @@
   const text = (p, key, label, v, x = '') => `<label class="f"><span>${label}</span><input id="${p}-${key}" data-k="${key}" value="${esc(v)}" autocomplete="off" ${x}></label>`;
   const typeNames = Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [k, v[1]]));
   typeNames.jumper = 'Jumper or overshirt';
-  typeNames.layer = 'Layer (jacket, coat)';
+  typeNames.layer = 'Coat or jacket';
   typeNames.accessory = 'Accessory (hat, scarf, belt, bag, watch)';
   const colourNames = Object.fromEntries(Object.keys(COLOURS).map(c => [c, c[0].toUpperCase() + c.slice(1)]));
   const mainFields = (p, v) => text(p, 'name', 'Name', v.name, 'maxlength="80"')
@@ -1058,7 +1064,7 @@
   }
   async function wearToday() {
     const ids = outfit().map(i => i.id);
-    await logToday(ids, { occasion: gym ? 'gym' : '', weather: [], note: '' });
+    await logToday(ids, { occasion: sport, weather: [], note: '' });
   }
   async function logToday(ids, about) {
     if (!real) { toast('Add your own clothes first. Samples can’t be logged.'); return; }
@@ -1136,7 +1142,7 @@
 
   /* ---------- daily suggestions, picked by the pairing rules ---------- */
   const ask = { weather: [], occasion: '' }; // what the day is like
-  const FOR = Object.fromEntries(Object.entries(OCCASIONS).filter(([k]) => k !== 'gym'));
+  const FOR = Object.fromEntries(Object.entries(OCCASIONS).filter(([k]) => !SPORTS.includes(k)));
   let idea = null, held = [], shownIdeas = [], askError = '';
   {
     const last = store.get('idea');
@@ -1149,7 +1155,7 @@
     }
   }
   const ideaSet = () => idea.ids.map(byId).filter(Boolean).map(i => look(i, idea.open.includes(i.id)));
-  const wearable = () => items.filter(i => !gymOnly(i)); // gym-only clothes are never suggested
+  const wearable = () => items.filter(i => !sportOnly(i)); // sport-only clothes are never suggested
   const core = ids => ids.filter(id => byId(id) && byId(id).type !== 'accessory'); // a different hat doesn't make a different outfit
   const RAIN = /\b(rain|water|shell|anorak|parka|mac|cagoule)/i;
 
@@ -1157,7 +1163,7 @@
   function misfit(set, day) {
     const of = t => set.find(i => i.type === t), top = of('top'), over = of('jumper'), layer = of('layer'), bottoms = of('bottoms'), heat = i => HEAT[i?.warmth] ?? 1;
     const cold = day.weather.includes('cold'), warm = day.weather.includes('warm'), wet = day.weather.includes('wet'), shorts = bottoms && /\bshorts\b/i.test(nameOf(bottoms));
-    let bad = clashes(set, true, false);
+    let bad = clashes(set, true, '');
     if (cold) bad += (over ? 1 - heat(over) / 2 : 3) + (layer ? 1 - heat(layer) / 2 : 2) + (shorts ? 8 : 0);
     else if (warm) bad += (over ? 4 : 0) + (layer ? (wet ? .5 : 4) + heat(layer) * 2 : 0) + heat(top) + (bottoms ? heat(bottoms) * .3 : 0);
     else bad += (over && layer ? .8 : 0) + (over || layer ? 0 : 1.2) + (heat(layer) === 2 && layer ? 2.5 : 0) + (heat(over) === 2 && over && layer ? 1 : 0) + (shorts ? 1.5 : 0);
@@ -1174,7 +1180,7 @@
     else if (!ask.weather.some(w => w !== 'wet')) askError = 'Choose cold, mild or warm.';
     else if (!ask.occasion) askError = 'Choose what the day is for.';
     else if (!wearsReady) askError = 'Your wear log is still loading. Try again in a moment.';
-    else if (!ofType('top').some(i => !gymOnly(i)) || !ofType('bottoms').some(i => !gymOnly(i))) askError = 'Add at least one top and one pair of bottoms that aren’t gym only.';
+    else if (!ofType('top').some(i => !sportOnly(i)) || !ofType('bottoms').some(i => !sportOnly(i))) askError = 'Add at least one top and one pair of bottoms that aren’t only for sport.';
     if (askError) { paintIdea(); return; }
     held = held.filter(id => list.some(i => i.id === id));
     const lacking = ['top', 'bottoms'].filter(t => !suits(t).length && !held.some(id => byId(id).type === t));
@@ -1227,7 +1233,7 @@
       <fieldset class="f"><legend>Occasion</legend><div class="chips">${chips('d', 'occasion', FOR, ask.occasion)}</div></fieldset></div>
       <p class="err" id="askerr" role="alert"></p>
       <div class="acts"><button class="main" id="suggestbtn">Suggest an outfit</button></div>
-      <p class="hint" id="askhint">Picks from your closet by weather, occasion and what goes together, and favours what you haven’t worn lately. Gym clothes are left out.</p>`;
+      <p class="hint" id="askhint">Picks from your closet by weather, occasion and what goes together, and favours what you haven’t worn lately. Sport clothes are left out.</p>`;
   }
   let ideaRun = 0;
   function paintIdea() {
@@ -1255,11 +1261,11 @@
   }
   function editIdea() {
     const set = ideaSet(), of = t => set.find(i => i.type === t);
-    setGym(false);
-    locks = {}; rowFilter = {}; layerOn = !!of('layer');
-    off = Object.fromEntries(HOME.filter(t => !of(t)).map(t => [t, true]));
+    setSport('');
+    locks = {}; rowFilter = {};
+    off = Object.fromEntries(HOME.filter(t => t !== 'accessory' && !of(t)).map(t => [t, true]));
     for (const i of set) if (i.over) setOpen(i.id, !!i.open); extras = set.filter(i => i.type === 'accessory').map(i => i.id);
-    for (const t of ['layer', ...HOME]) if (of(t)) picks[t] = of(t).id;
+    for (const t of HOME) if (t !== 'accessory' && of(t)) picks[t] = of(t).id;
     show('home');
     paintControls(); renderRows(); keep();
   }
@@ -1538,18 +1544,22 @@
   $('rows').addEventListener('click', e => {
     const b = e.target.closest('button'), t = e.target.closest('.row')?.dataset.row;
     if (!b) return;
-    if (b.id === 'layerbtn') { layerOn = true; paintControls(); select('layer'); place('layer'); keep(); drawLook(); }
-    else if (b.id === 'extrabtn') { paintExtras(); $('extras').showModal(); }
-    else if (b.id === 'gymbtn') setGym(!gym);
+    if ('sport' in b.dataset) {
+      const to = b.dataset.sport, by = e.detail === 0; // by: from the keyboard
+      choosing = to === 'choose';
+      if (choosing) paintSport(); else { setSport(to); paintSport(); }
+      if (by) $('rows').querySelector(choosing ? '[data-sport=gym]' : '[data-sport][aria-pressed=true],[data-sport=choose]')?.focus();
+    }
     else if (b.dataset.step) move(t, +b.dataset.step);
     else if ('lock' in b.dataset) { locks[t] = !locks[t]; place(t); paintControls(); keep(); }
     // A tap picks an item. A tap on the pick, or in a locked row, opens it.
     else if ('off' in b.dataset) {
-      if (t === 'layer') { layerOn = false; $('layerbtn').hidden = false; $('layerbtn').focus(); } else if (off[t]) delete off[t]; else off[t] = true;
+      if (off[t]) delete off[t]; else off[t] = true;
       paintControls(); keep(); drawLook();
     }
     else if ('filter' in b.dataset) { paintRowFilter(t); $('rowfilter').showModal(); }
     else if (b.classList.contains('swap')) { setOpen(picks[t], !isOpen(byId(picks[t]))); renderRows(); paintRow(t); }
+    else if (b.dataset.pick && t === 'accessory') wearExtra(b.dataset.pick);
     else if (b.dataset.pick) { const id = b.dataset.pick; if ((id !== picks[t] && !locks[t]) || (id === picks[t] && isOff(t))) setPick(t, id, true); else openItem(id); }
   });
   $('list').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openItem(b.dataset.open); });
@@ -1595,15 +1605,6 @@
     const t = $('rowfilter').dataset.row;
     if (read(e, rowFilter[t] ||= {})) { paintRowCount(); renderRows(); keep(); }
   });
-  $('extras').addEventListener('click', e => {
-    if (e.target.closest('[data-close],[data-addone]')) $('extras').close();
-    if (e.target.closest('[data-addone]')) $('add').click();
-  });
-  $('extras').addEventListener('change', e => {
-    extras = e.target.checked ? [...extras, e.target.value] : extras.filter(x => x !== e.target.value);
-    keep(); drawLook();
-  });
-  $('extras').addEventListener('close', () => { if (!toastEl.hidden) document.body.append(toastEl); });
   $('entry').addEventListener('click', e => { if (e.target.closest('[data-close]') && !busy) $('entry').close(); });
   $('entry').addEventListener('submit', e => { e.preventDefault(); saveEntry(); });
   // Cold, mild and warm rule each other out. Wet goes with any of them.
@@ -1621,7 +1622,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { paintWear(); renderDaily(); } });
   $('add').onclick = () => $('files').click();
   $('files').onchange = e => { const f = [...e.target.files]; e.target.value = ''; addFiles(f); };
-  $('q').oninput = $('sort').onchange = $('gymshow').onchange = renderCloset;
+  $('q').oninput = $('sort').onchange = $('sportshow').onchange = renderCloset;
   $('filterbtn').onclick = () => { const f = $('filters'); f.hidden = !f.hidden; $('filterbtn').setAttribute('aria-expanded', !f.hidden); };
   $('filters').onchange = e => { filter[e.target.dataset.filter] = e.target.value; renderCloset(); };
   $('pdf').onclick = savePdf;
@@ -1633,7 +1634,7 @@
       if (e.shiftKey) { if (picks[active] && real) shift(picks[active], e.key === 'ArrowLeft' ? -1 : 1); return; } // Shift moves the piece itself
       rowEls[active].track.focus({ preventScroll: true }); move(active, e.key === 'ArrowLeft' ? -1 : 1); }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      const seen = Object.keys(rowEls).filter(t => t !== 'layer' || layerOn), n = seen.indexOf(active) + (e.key === 'ArrowUp' ? -1 : 1);
+      const seen = Object.keys(rowEls), n = seen.indexOf(active) + (e.key === 'ArrowUp' ? -1 : 1);
       if (seen[n]) { e.preventDefault(); rowEls[seen[n]].track.focus({ preventScroll: true }); select(seen[n]); rowEls[seen[n]].el.scrollIntoView({ block: 'nearest' }); }
     }
     if (e.key === 'Enter' && e.target.classList?.contains('track') && picks[active]) openItem(picks[active]);

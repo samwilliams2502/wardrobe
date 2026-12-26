@@ -34,7 +34,7 @@ File names use only letters, numbers, `-` and `_`. An image id is 8 to 64 charac
 
 - `type`: `top`, `jumper` (also overshirts), `bottoms`, `shoes`, `layer` (jackets, coats) or `accessory`.
 - `colours`: main one first, from `black`, `grey`, `white`, `off-white`, `cream`, `beige`, `tan`, `brown`, `navy`, `blue`, `light blue`, `green`, `olive`, `yellow`, `orange`, `red`, `burgundy`, `pink`, `purple`.
-- `occasions`: any of `everyday`, `night`, `interview`, `gym`. An item with only `gym` stays out of normal outfits.
+- `occasions`: any of `everyday`, `night`, `interview`, and the sports `gym`, `golf`, `sport` (general). An item with only sports stays out of normal outfits and shows under Sport.
 - `warmth`: `light`, `medium`, `warm` or `""`.
 - `price` is a number for one, or `null`. `owned` is how many identical ones there are. `gift` (optional) is `true` for something given to the owner: it shows as a gift, with no price or cost per wear.
 - The app reads the name for its pairing rules, so say so in it: "football shirt", "shorts", "check", "striped".

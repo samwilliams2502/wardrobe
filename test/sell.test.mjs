@@ -19,6 +19,7 @@ const tests = {
   'accessories and smart clothes are never suggested'() { const c = [...closet().slice(0, 3), item('suit', 'top', { occasions: ['interview'] }), ...['h1', 'h2', 'h3'].map(x => item(x, 'accessory'))]; assert.equal(ids(c, log(0, 60, turn), date(60)), ''); },
   'football shirts are not judged on jumper days'() { const c = [...closet().slice(0, 3), item('kit', 'top', { name: 'Red football shirt' }), item('knit', 'jumper')]; assert.equal(ids(c, log(0, 60, n => [turn(n), 'knit']), date(60)), ''); assert.equal(ids(c, log(0, 60, turn), date(60)), 'kit'); },
   'gym clothes are judged on gym days only'() { const c = [...closet().slice(0, 3), ...['g1', 'g2', 'g3'].map(x => item(x, 'top', { occasions: ['gym'] }))]; assert.equal(ids(c, log(0, 60, turn), date(60)), ''); assert.equal(ids(c, [...log(0, 60, turn), ...log(0, 60, n => n % 2 ? 'g1' : 'g2', { occasion: 'gym' })], date(60)), 'g3'); },
+  'each sport is judged on its own days'() { const c = [...closet().slice(0, 3), ...['g1', 'g2', 'g3'].map(x => item(x, 'top', { occasions: ['golf'] }))], w = log(0, 60, turn); assert.equal(ids(c, [...w, ...log(0, 60, () => 'c', { occasion: 'gym' })], date(60)), ''); assert.equal(ids(c, [...w, ...log(0, 60, n => n % 2 ? 'g1' : 'g2')], date(60)), 'g3'); },
 };
 let bad = 0;
 for (const [n, f] of Object.entries(tests)) try { f(); console.log('ok   ', n); } catch (e) { bad++; console.log('FAIL ', n, '\n     ', e.message.replace(/\n/g, '\n      ')); }
