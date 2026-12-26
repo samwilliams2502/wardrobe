@@ -73,7 +73,7 @@
       id, type: !has(TYPES, d.type) ? 'top' : idOk(d.openImageId) && (d.type === 'top' || d.type === 'layer') ? 'jumper' : d.type, name: s(d.name), warmth: has(WARMTH, d.warmth) ? d.warmth : '',
       colours: [].concat(d.colours || []).filter(c => has(COLOURS, c)), occasions: [].concat(d.occasions || []).filter(o => has(OCCASIONS, o)),
       brand: s(d.brand), size: s(d.size), price: typeof d.price === 'number' ? d.price : null, fitNotes: s(d.fitNotes), boughtWhere: s(d.boughtWhere), boughtWhen: s(d.boughtWhen),
-      imageId: idOk(d.imageId), thumbId: idOk(d.thumbId), originalImageId: idOk(d.originalImageId), backImageId: idOk(d.backImageId), openImageId: idOk(d.openImageId), openThumbId: idOk(d.openThumbId), insideId: idOk(d.insideId), frontId: idOk(d.frontId), useOriginal: !!d.useOriginal, buttoned: d.buttoned === true, pinned: d.pinned === true, keep: d.keep === true, owned: Number.isInteger(d.owned) && d.owned > 1 && d.owned < 100 ? d.owned : 1, addedAt: s(d.addedAt),
+      imageId: idOk(d.imageId), thumbId: idOk(d.thumbId), originalImageId: idOk(d.originalImageId), backImageId: idOk(d.backImageId), openImageId: idOk(d.openImageId), openThumbId: idOk(d.openThumbId), insideId: idOk(d.insideId), frontId: idOk(d.frontId), useOriginal: !!d.useOriginal, buttoned: d.buttoned === true, pinned: d.pinned === true, keep: d.keep === true, gift: d.gift === true, owned: Number.isInteger(d.owned) && d.owned > 1 && d.owned < 100 ? d.owned : 1, addedAt: s(d.addedAt),
       neck: neckOf(d),
     };
   }
@@ -86,7 +86,8 @@
   const dateText = (s, short) => toDate(s).toLocaleDateString('en-GB', { ...(short ? {} : { weekday: 'long' }), day: 'numeric', month: short ? 'short' : 'long', ...(s.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) });
   const money = n => '£' + (Number.isInteger(n) ? n : n.toFixed(2));
   const times = n => n === 0 ? 'Not worn yet' : n === 1 ? '1 wear' : n + ' wears';
-  const costOf = i => { const n = stats.get(i.id)?.n; return i.price != null && n ? i.price * (i.owned || 1) / n : null; }; // price is for one
+  const priced = i => i.price != null && !i.gift; // a gift cost its owner nothing, so it has no price or cost per wear
+  const costOf = i => { const n = stats.get(i.id)?.n; return priced(i) && n ? i.price * (i.owned || 1) / n : null; }; // price is for one
   const wornText = i => { const s = stats.get(i.id); return s ? `${s.n === 1 ? 'Once' : s.n === 2 ? 'Twice' : s.n + ' times'}, last on ${dateText(s.last, true)}` : 'Not worn yet'; };
   // An item counts once a day however many outfits it was in. Always worked out from the log, never stored.
   function addUp() {
@@ -773,13 +774,13 @@
     const keys = Object.keys(COLOURS), c = i => i.colours.length ? keys.indexOf(i.colours[0]) : 99;
     if (sort === 'newest') list = [...list].sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''));
     if (sort === 'colour') list = [...list].sort((a, b) => c(a) - c(b));
-    const w = i => stats.get(i.id) || { n: 0, last: '' }, cost = i => costOf(i) ?? (i.price == null ? 2e9 : 1e9);
+    const w = i => stats.get(i.id) || { n: 0, last: '' }, cost = i => costOf(i) ?? (priced(i) ? 1e9 : i.gift ? 2e9 : 3e9);
     if (sort === 'most') list = [...list].sort((a, b) => w(b).n - w(a).n || w(b).last.localeCompare(w(a).last));
     if (sort === 'least') list = [...list].sort((a, b) => w(a).n - w(b).n || w(a).last.localeCompare(w(b).last));
     if (sort === 'stale') list = [...list].sort((a, b) => w(a).last.localeCompare(w(b).last));
     if (sort === 'cost') list = [...list].sort((a, b) => cost(a) - cost(b));
     const sub = i => i.sample || !wearsReady ? '' : sort === 'most' || sort === 'least' ? times(w(i).n) : sort === 'stale' ? (w(i).last ? 'Last worn ' + dateText(w(i).last, true) : 'Not worn yet')
-      : sort === 'cost' ? (i.price == null ? 'No price' : costOf(i) == null ? 'Not worn yet' : money(costOf(i)) + ' a wear') : '';
+      : sort === 'cost' ? (i.gift ? 'Gift' : !priced(i) ? 'No price' : costOf(i) == null ? 'Not worn yet' : money(costOf(i)) + ' a wear') : '';
     const grid = l => `<ul class="grid">${l.map(i => `<li>${tile(i, sub(i))}</li>`).join('')}</ul>`;
     const html = !answered && !items.length ? '' : !list.length ? `<p class="empty">${found ? 'Only gym clothes match. Tick “Show gym clothes” to see them.' : 'Nothing matches. Clear the search or filters to see everything.'}</p>`
       : sort === 'type' ? Object.keys(TYPES).map(t => { const l = list.filter(i => i.type === t); return l.length ? `<h3>${TYPES[t][0]}<span>(${l.length})</span></h3>` + grid(l) : ''; }).join('')
@@ -791,7 +792,7 @@
   let making = false;
   const paintPdf = () => { const b = $('pdf'); b.hidden = !real; b.disabled = making; b.textContent = making ? 'Making PDF…' : 'Save as PDF'; };
   function pdfLines(i) {
-    const bought = [i.boughtWhere, i.boughtWhen].filter(Boolean).join(', '), cost = i.price == null ? '' : money(i.price) + (i.owned > 1 ? ' each' : '');
+    const bought = [i.boughtWhere, i.boughtWhen].filter(Boolean).join(', '), cost = i.gift ? 'Gift' : !priced(i) ? '' : money(i.price) + (i.owned > 1 ? ' each' : '');
     return [[i.brand, i.size].filter(Boolean).join(', '), cost && bought ? `${cost}, ${bought}` : cost || bought, i.owned > 1 ? `You own ${i.owned}` : '', i.fitNotes, wearsReady && stats.get(i.id) ? 'Worn ' + wornText(i).replace(/^\w/, c => c.toLowerCase()) : ''].filter(Boolean);
   }
   // Hands over a finished file. An iPhone's Home Screen app has no downloads, so there it goes through the share sheet,
@@ -838,25 +839,27 @@
       <fieldset class="f"><legend>Occasion</legend><div class="chips">${chips(p, 'occasions', OCCASIONS, v.occasions, true)}</div></fieldset>
       <fieldset class="f"><legend>Warmth</legend><div class="chips">${chips(p, 'warmth', WARMTH, v.warmth)}</div></fieldset>`;
   const moreFields = (p, v) => `<div class="two">${text(p, 'brand', 'Brand', v.brand, 'maxlength="60"')}${text(p, 'size', 'Size', v.size, 'maxlength="30"')}</div>
+      <label class="tick"><input type="checkbox" id="${p}-gift" data-k="gift" data-yes ${v.gift ? 'checked' : ''}>It was a gift</label>
       <div class="two">${text(p, 'price', 'Price for one (£)', v.price ?? '', 'inputmode="decimal"')}${text(p, 'boughtWhen', 'Bought when', v.boughtWhen, 'maxlength="40" placeholder="March 2025"')}</div>
       <div class="two">${text(p, 'boughtWhere', 'Bought where', v.boughtWhere, 'maxlength="80"')}${text(p, 'owned', 'How many you own', v.owned ?? 1, 'inputmode="numeric" maxlength="2"')}</div>
       <label class="f"><span>Fit notes</span><textarea id="${p}-fitNotes" data-k="fitNotes" maxlength="600">${esc(v.fitNotes)}</textarea></label>`;
   function read(e, v) {
     const el = e.target, k = el.dataset?.k;
     if (!k) return null;
-    if (el.type === 'checkbox') v[k] = el.checked ? [...(v[k] || []), el.value] : (v[k] || []).filter(x => x !== el.value);
+    if ('yes' in el.dataset) v[k] = el.checked;
+    else if (el.type === 'checkbox') v[k] = el.checked ? [...(v[k] || []), el.value] : (v[k] || []).filter(x => x !== el.value);
     else v[k] = el.value;
     return k;
   }
   // Values as typed, turned into what is stored. Returns {error} when something needs fixing.
   function toRecord(v) {
     if (!has(TYPES, v.type)) return { error: 'Choose a type first.' };
-    const p = String(v.price ?? '').replace(/[£,\s]/g, '');
-    if (p && !/^\d+(\.\d{1,2})?$/.test(p)) return { error: 'The price should be a number, such as 45 or 45.99.' };
+    const typed = String(v.price ?? '').replace(/[£,\s]/g, ''), fine = !typed || /^\d+(\.\d{1,2})?$/.test(typed), p = fine ? typed : '';
+    if (!fine && !v.gift) return { error: 'The price should be a number, such as 45 or 45.99.' };
     const owned = String(v.owned ?? '').trim() || '1';
     if (!/^[1-9]\d?$/.test(owned)) return { error: 'How many you own should be a whole number from 1 to 99.' };
     const t = k => String(v[k] || '').trim();
-    return { record: { name: t('name') || (v.colours?.length ? colourNames[v.colours[0]] + ' ' + TYPES[v.type][1].toLowerCase() : TYPES[v.type][1]), type: v.type, colours: v.colours || [], occasions: v.occasions || [], warmth: v.warmth || '', brand: t('brand'), size: t('size'), price: p ? Number(p) : null, owned: Number(owned), fitNotes: t('fitNotes'), boughtWhere: t('boughtWhere'), boughtWhen: t('boughtWhen') } };
+    return { record: { name: t('name') || (v.colours?.length ? colourNames[v.colours[0]] + ' ' + TYPES[v.type][1].toLowerCase() : TYPES[v.type][1]), type: v.type, colours: v.colours || [], occasions: v.occasions || [], warmth: v.warmth || '', brand: t('brand'), size: t('size'), price: p ? Number(p) : null, gift: !!v.gift, owned: Number(owned), fitNotes: t('fitNotes'), boughtWhere: t('boughtWhere'), boughtWhen: t('boughtWhen') } };
   }
 
   /* ---------- one item ---------- */
@@ -873,7 +876,7 @@
       <h2 class="name">${esc(nameOf(i))}</h2><p class="kind">${i.openImageId ? 'Overshirt' : TYPES[i.type][1]}${i.sample ? ', sample' : ''}</p>
       <div class="acts">${i.openImageId ? '<button class="main" data-act="useopen">Wear open</button><button class="quiet" data-act="useshut">Wear buttoned</button>' : '<button class="main" data-act="use">Use in outfit</button>'}${i.sample ? '' : `<button class="link" data-act="edit">Edit</button><button class="link" data-act="pin">${i.pinned ? 'Unpin' : 'Pin to start of row'}</button><button class="link" data-act="keep">${i.keep ? 'Allow selling suggestions' : 'Never suggest selling'}</button><button class="link" data-act="replace">Replace image</button><button class="link" data-act="delete">Delete</button>`}</div>
       <dl>${row('Colour', i.colours.map(c => `<i class="dot" style="background:${COLOURS[c]}"></i>${colourNames[c]}`).join(', '))}${row('Occasion', i.occasions.map(o => OCCASIONS[o]).join('<br>'))}${row('Warmth', WARMTH[i.warmth])}
-      ${row('Brand', esc(i.brand))}${row('Size', esc(i.size))}${i.owned > 1 ? row('You own', i.owned) : ''}${i.price != null ? row('Price', money(i.price) + (i.owned > 1 ? ' each' : '')) : ''}${i.sample || !wearsReady ? '' : row('Worn', wornText(i)) + (i.price != null ? row('Cost per wear', costOf(i) == null ? 'Not worn yet' : money(costOf(i))) : '')}${i.sample || peers(i).length < 2 ? '' : row('Place in row', `${peers(i).indexOf(i.id) + 1} of ${peers(i).length}${i.pinned ? ' pinned' : ''}<span class="shift"><button class="link" data-act="earlier" ${peers(i)[0] === i.id ? 'disabled' : ''}>Earlier</button><button class="link" data-act="later" ${peers(i).at(-1) === i.id ? 'disabled' : ''}>Later</button></span>`)}${row('Fit notes', esc(i.fitNotes))}${row('Bought', [i.boughtWhere, i.boughtWhen].filter(Boolean).map(esc).join(', '))}</dl>
+      ${row('Brand', esc(i.brand))}${row('Size', esc(i.size))}${i.owned > 1 ? row('You own', i.owned) : ''}${i.gift ? row('Price', 'Gift') : priced(i) ? row('Price', money(i.price) + (i.owned > 1 ? ' each' : '')) : ''}${i.sample || !wearsReady ? '' : row('Worn', wornText(i)) + (priced(i) ? row('Cost per wear', costOf(i) == null ? 'Not worn yet' : money(costOf(i))) : '')}${i.sample || peers(i).length < 2 ? '' : row('Place in row', `${peers(i).indexOf(i.id) + 1} of ${peers(i).length}${i.pinned ? ' pinned' : ''}<span class="shift"><button class="link" data-act="earlier" ${peers(i)[0] === i.id ? 'disabled' : ''}>Earlier</button><button class="link" data-act="later" ${peers(i).at(-1) === i.id ? 'disabled' : ''}>Later</button></span>`)}${row('Fit notes', esc(i.fitNotes))}${row('Bought', [i.boughtWhere, i.boughtWhen].filter(Boolean).map(esc).join(', '))}</dl>
       ${i.sample ? '<p class="hint">This is a drawn sample. Add your own clothes to edit details.</p>' : ''}</div></div>`;
     if (!d.open) d.showModal();
     d.scrollTop = 0;
@@ -1443,7 +1446,7 @@
     if (!$('sell').open || !s) return;
     const at = $('sell').scrollTop, more = $('sell').querySelector('details')?.open, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
     const why = x => `${x.worn ? `Worn ${x.worn === 1 ? 'once' : x.worn === 2 ? 'twice' : x.worn + ' times'} in` : 'Not worn in'} ${plural(x.chances, 'logged day')} when it could have been.${x.last ? ` Last worn on ${dateText(x.last, true)}.` : ''}`;
-    const row = x => { const i = byId(x.id); return `<li><span class="pic"><img class="cloth" src="${esc(pic(i))}" alt=""></span><div><h3>${esc(nameOf(i))}</h3><p>${why(x)}</p>${i.price != null || i.fitNotes ? `<p><small>${esc([i.price != null ? 'You paid ' + money(i.price) + '.' : '', i.fitNotes ? 'Your note: ' + i.fitNotes : ''].filter(Boolean).join(' '))}</small></p>` : ''}
+    const row = x => { const i = byId(x.id); return `<li><span class="pic"><img class="cloth" src="${esc(pic(i))}" alt=""></span><div><h3>${esc(nameOf(i))}</h3><p>${why(x)}</p>${i.gift || priced(i) || i.fitNotes ? `<p><small>${esc([i.gift ? 'It was a gift.' : priced(i) ? 'You paid ' + money(i.price) + '.' : '', i.fitNotes ? 'Your note: ' + i.fitNotes : ''].filter(Boolean).join(' '))}</small></p>` : ''}
       <div class="acts"><button class="link" data-see="${esc(i.id)}">Look at it</button><button class="link" data-keep="${esc(i.id)}">Keep it, don’t suggest again</button></div></div></li>`; };
     const kept = items.filter(i => i.keep).length, choices = items.filter(i => i.type !== 'accessory');
     $('sell').innerHTML = head('Worth selling', 'Done') + `<div class="sheet">${s.list.length ? `<p>You’ve had the chance to wear these and keep picking others like them.</p><ul class="sells">${s.list.map(row).join('')}</ul>`
