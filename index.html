@@ -21,12 +21,13 @@
 <style>
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
 @font-face{font-family:Newsreader;src:url(fonts/newsreader.woff2) format("woff2");font-weight:200 800;font-display:swap}
-:root{color-scheme:light;--ink:#141414;--soft:#6b6b6b;--line:#dedede;--g:20px;--serif:Newsreader,"Iowan Old Style",Georgia,serif}
+/* --top: iPhones blur whatever sits just below the status bar too, so start clear of that. Nothing extra where there's no bar over the page. */
+:root{--top:calc(env(safe-area-inset-top,0px) + min(env(safe-area-inset-top,0px),18px));color-scheme:light;--ink:#141414;--soft:#6b6b6b;--line:#dedede;--g:20px;--serif:Newsreader,"Iowan Old Style",Georgia,serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
 *{scrollbar-width:thin;scrollbar-color:#d6d6d6 transparent}
-body{margin:0;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) 0 env(safe-area-inset-left,0);background:#fff;color:var(--ink);font:400 15px/1.45 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:var(--top) env(safe-area-inset-right,0) 0 env(safe-area-inset-left,0);background:#fff;color:var(--ink);font:400 15px/1.45 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0;line-height:1.1}
 button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;min-height:44px;cursor:pointer;touch-action:manipulation}
@@ -190,7 +191,7 @@ select{color:var(--ink);appearance:none;background:#fff url("data:image/svg+xml,
 /* sheets */
 dialog{border:0;padding:0;background:#fff;color:inherit;width:100%;height:100%;max-width:none;max-height:none;overflow-y:auto;overscroll-behavior:contain}
 dialog::backdrop{background:rgb(255 255 255/.82)}
-.sheethead{position:sticky;top:0;z-index:3;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(4px + env(safe-area-inset-top,0px)) var(--g) 4px;border-bottom:1px solid var(--line)}
+.sheethead{position:sticky;top:0;z-index:3;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(4px + var(--top)) var(--g) 4px;border-bottom:1px solid var(--line)}
 .sheethead h2{font-size:22px}
 .sheet{padding:16px var(--g) 40px}
 .big{margin:0 auto 18px}
