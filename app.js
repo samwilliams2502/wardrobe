@@ -106,7 +106,7 @@
   let toastTimer, toastEnd;
   // Repainting a sheet throws out the message sitting in it: put it back.
   const toastHome = new MutationObserver(() => { if (!toastEl.isConnected) (document.querySelector('dialog[open]') || document.body).append(toastEl); });
-  for (const id of ['item', 'adder', 'entry', 'extras', 'settings', 'sell']) toastHome.observe($(id), { childList: true });
+  for (const id of ['item', 'adder', 'entry', 'extras', 'settings']) toastHome.observe($(id), { childList: true });
   function toast(text, undo, end, label = 'Undo') {
     clearTimeout(toastTimer); toastEnd?.(); toastEnd = end;
     const t = toastEl; t.textContent = ''; t.append(text); t.hidden = false;
@@ -1441,27 +1441,25 @@
   const toSell = () => real && wearsReady ? window.whatToSell(items, wears, today()) : null;
   function paintSell() {
     const s = toSell();
-    $('sellbtn').hidden = !s;
-    if (s) $('sellbtn').textContent = s.list.length ? `Worth selling (${s.list.length})` : 'Worth selling?';
-    if (!$('sell').open || !s) return;
+    $('sellcount').textContent = s?.list.length ? ` (${s.list.length})` : '';
+    if ($('sell').hidden) return;
+    if (!s) { $('sell').innerHTML = `<p class="empty">${real ? 'Opening your wear log…' : 'Once your own clothes are in, the ones you hardly wear show up here.'}</p>`; return; }
     const at = $('sell').scrollTop, more = $('sell').querySelector('details')?.open, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
     const why = x => `${x.worn ? `Worn ${x.worn === 1 ? 'once' : x.worn === 2 ? 'twice' : x.worn + ' times'} in` : 'Not worn in'} ${plural(x.chances, 'logged day')} when it could have been.${x.last ? ` Last worn on ${dateText(x.last, true)}.` : ''}`;
     const row = x => { const i = byId(x.id); return `<li><span class="pic"><img class="cloth" src="${esc(pic(i))}" alt=""></span><div><h3>${esc(nameOf(i))}</h3><p>${why(x)}</p>${i.gift || priced(i) || i.fitNotes ? `<p><small>${esc([i.gift ? 'It was a gift.' : priced(i) ? 'You paid ' + money(i.price) + '.' : '', i.fitNotes ? 'Your note: ' + i.fitNotes : ''].filter(Boolean).join(' '))}</small></p>` : ''}
       <div class="acts"><button class="link" data-see="${esc(i.id)}">Look at it</button><button class="link" data-keep="${esc(i.id)}">Keep it, don’t suggest again</button></div></div></li>`; };
     const kept = items.filter(i => i.keep).length, choices = items.filter(i => i.type !== 'accessory');
-    $('sell').innerHTML = head('Worth selling', 'Done') + `<div class="sheet">${s.list.length ? `<p>You’ve had the chance to wear these and keep picking others like them.</p><ul class="sells">${s.list.map(row).join('')}</ul>`
+    $('sell').innerHTML = `${s.list.length ? `<p>You’ve had the chance to wear these and keep picking others like them.</p><ul class="sells">${s.list.map(row).join('')}</ul>`
       : s.ready ? '<p>Nothing right now. Everything that’s in season is getting its share of wear.</p>'
       : `<p>This needs at least ${s.need.days} logged days over ${s.need.weeks} weeks before it’s fair to judge. So far you have ${plural(s.days, 'day')} over ${plural(s.weeks, 'week')}. Tap “Wear today” each day and suggestions will appear here.</p>`}
       <p class="hint">Winter pieces are only judged on cold days, shorts on warm ones, and football shirts on days without a jumper. Smart clothes and accessories are never suggested, and there are always at least two others of the same kind left.</p>
-      <details ${more ? 'open' : ''}><summary>Never suggest these${kept ? ` (${kept})` : ''}</summary><div class="pickgrid"><div class="grid">${choices.map(i => pickBox('k', i, i.keep)).join('')}</div></div></details></div>`;
+      <details ${more ? 'open' : ''}><summary>Never suggest these${kept ? ` (${kept})` : ''}</summary><div class="pickgrid"><div class="grid">${choices.map(i => pickBox('k', i, i.keep)).join('')}</div></div></details>`;
     $('sell').scrollTop = at;
   }
-  $('sellbtn').onclick = () => { $('sell').showModal(); paintSell(); $('sell').scrollTop = 0; };
   $('sell').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if ('close' in b.dataset) $('sell').close();
-    if (b.dataset.see) { $('sell').close(); openItem(b.dataset.see); }
+    if (b.dataset.see) openItem(b.dataset.see);
     if (b.dataset.keep) { const id = b.dataset.keep; keepItem(id, true).then(ok => ok && toast(`${nameOf(byId(id))} won’t be suggested again.`, () => keepItem(id, false))); }
   });
   $('sell').addEventListener('change', async e => {
@@ -1469,7 +1467,6 @@
     await keepItem(value, checked);
     $(id)?.focus({ preventScroll: true }); // the list was redrawn under it
   });
-  $('sell').addEventListener('close', () => { if (!toastEl.hidden) document.body.append(toastEl); $('sell').innerHTML = ''; });
 
   /* ---------- things to buy ---------- */
   let wants = [], wantOpen = '';
@@ -1519,14 +1516,14 @@
   });
 
   /* ---------- views and events ---------- */
-  // home: the rows. look and closet: the panel's two sides (on a laptop it sits beside the rows). daily: the calendar.
-  const HASH = { home: '#outfit', look: '#look', closet: '#closet', buy: '#buy', daily: '#daily' };
+  // home: the rows. look, closet, buy and sell: the panel's tabs (on a laptop it sits beside the rows). daily: the calendar.
+  const HASH = { home: '#outfit', look: '#look', closet: '#closet', buy: '#buy', sell: '#sell', daily: '#daily' };
   const wideScreen = matchMedia('(min-width:900px)');
   function paintView() {
-    const v = Object.keys(HASH).find(k => HASH[k] === location.hash) || 'home', all = v === 'closet', buy = v === 'buy';
+    const v = Object.keys(HASH).find(k => HASH[k] === location.hash) || 'home', side = ['closet', 'buy', 'sell'].includes(v) ? v : 'look';
     document.body.dataset.view = v;
-    $('look').hidden = all || buy; $('closet').hidden = !all; $('buy').hidden = !buy;
-    $('p-look').setAttribute('aria-pressed', !all && !buy); $('p-all').setAttribute('aria-pressed', all); $('p-buy').setAttribute('aria-pressed', buy);
+    for (const [id, tab] of [['look', 'p-look'], ['closet', 'p-all'], ['buy', 'p-buy'], ['sell', 'p-sell']]) { $(id).hidden = id !== side; $(tab).setAttribute('aria-pressed', id === side); }
+    paintSell();
     for (const [id, on] of [['tab-home', v !== 'daily'], ['tab-daily', v === 'daily']]) { if (on) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); }
     renderDaily();
   }
@@ -1561,6 +1558,7 @@
   $('p-look').onclick = () => show(wideScreen.matches ? 'home' : 'look');
   $('p-all').onclick = () => show('closet');
   $('p-buy').onclick = () => show('buy');
+  $('p-sell').onclick = () => show('sell');
   $('tab-home').onclick = () => show('home');
   $('tab-daily').onclick = () => { day = month = null; show('daily'); };
   $('wear').onclick = wearToday;

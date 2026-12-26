@@ -47,7 +47,8 @@ img{display:block;max-width:100%}
 .tabs button,.ptabs button{font:400 24px/1.1 var(--serif);color:var(--soft);border-bottom:1px solid transparent;white-space:nowrap}
 .tabs [aria-current],.ptabs [aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
 .ptabs{display:flex;gap:20px;padding:0 var(--g)}
-.ptabs button{font-size:20px;min-height:40px}
+.ptabs button{font-size:20px;min-height:44px}
+@media(max-width:480px),(min-width:900px) and (max-width:1240px){.ptabs{justify-content:space-between;gap:8px}.ptabs button{font-size:17px}.ptabs .num{font-size:13px;margin-left:0}}
 .note button{min-height:32px;color:var(--ink);margin-left:4px}
 .note{margin:0;padding:4px var(--g) 8px;color:var(--soft);font-size:14px}
 .panes{flex:1;min-height:0;display:flex}
@@ -141,8 +142,8 @@ select{color:var(--ink);appearance:none;background:#fff url("data:image/svg+xml,
 
 /* worth selling */
 .sells{list-style:none;margin:0 0 22px;padding:0}.sells li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:18px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
-.sells .pic{height:104px;padding:0}.sells h3{font-size:19px;margin-bottom:4px}.sells p{margin:0 0 2px;overflow-wrap:anywhere}.sells small{font-size:14px;color:var(--soft)}
-#sell .pickgrid{padding-top:8px}
+.sells .pic{height:104px;padding:0}.sells h3{font-size:19px;padding:0;margin-bottom:4px}.sells p{margin:0 0 2px;overflow-wrap:anywhere}.sells small{font-size:14px;color:var(--soft)}
+#sell{padding-top:14px}#sell>p{margin:0 0 14px}#sell .pickgrid{padding-top:8px}
 
 /* to buy */
 .buyadd{display:flex;gap:14px;align-items:center;padding:6px 0 10px}.buyadd input{flex:1}
@@ -238,7 +239,7 @@ body.drop{outline:2px dashed var(--ink);outline-offset:-10px}
 /* phone and narrow: one pane at a time */
 @media(max-width:899px){
   body[data-view=home] .panel,body:not([data-view=home]) .rows{display:none}
-  body[data-view=closet] #shuffle,body[data-view=buy] #shuffle,body:not([data-view=home]) #view,body[data-view=home] .backto,body:not([data-view=home]) .go{display:none}
+  body[data-view=closet] #shuffle,body[data-view=buy] #shuffle,body[data-view=sell] #shuffle,body:not([data-view=home]) #view,body[data-view=home] .backto,body:not([data-view=home]) .go{display:none}
   body:not([data-view=home]) #seeall{border:0;order:-1}body[data-view=look] #shuffle{border-left:1px solid var(--line)}
 }
 @media(min-width:700px){
@@ -290,7 +291,7 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
 <div class="panes">
   <main class="pane rows" id="rows" aria-label="Pick an outfit"></main>
   <section class="pane panel" id="panel" aria-label="Outfit and closet">
-    <div class="ptabs"><button id="p-look">Outfit</button><button id="p-all">Everything</button><button id="p-buy">To buy<span class="num" id="buycount"></span></button></div>
+    <div class="ptabs"><button id="p-look">Outfit</button><button id="p-all">Everything</button><button id="p-buy">To buy<span class="num" id="buycount"></span></button><button id="p-sell">To sell<span class="num" id="sellcount"></span></button></div>
     <div class="look" id="look"><div class="stage" id="stage"></div><div class="wearline"><button class="main" id="wear">Wear today</button><button class="link" id="unwear" hidden>Undo</button></div></div>
     <div class="closet" id="closet">
     <div class="tools">
@@ -300,7 +301,6 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
       </div>
       <div id="filters" hidden></div>
       <div style="justify-content:space-between"><label class="sort">Sort by <select id="sort"><option value="type">Type</option><option value="most">Most worn</option><option value="least">Least worn</option><option value="stale">Not worn recently</option><option value="newest">Newest added</option><option value="colour">Colour</option><option value="cost">Cost per wear</option></select></label><span class="ends"><button id="clear" class="link" hidden>Clear</button><button id="pdf" class="link" hidden>Save as PDF</button></span></div>
-      <button class="link" id="sellbtn" hidden>Worth selling?</button>
       <label class="tick" id="gymtick" hidden><input type="checkbox" id="gymshow">Show gym clothes</label>
     </div>
     <div id="list"></div>
@@ -309,6 +309,7 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
       <form class="buyadd" id="buyadd"><input id="buyname" placeholder="Something you want" aria-label="Something you want" maxlength="80" autocomplete="off" enterkeyhint="done"><button class="link">Add</button></form>
       <div id="buylist"></div>
     </div>
+    <div class="closet" id="sell" aria-label="Worth selling" hidden></div>
   </section>
 </div>
 <main class="pane daily" id="daily" aria-label="Daily wear"><div class="today"><section id="ask" aria-label="Get a suggestion"></section><section id="idea" aria-label="Suggested outfit" aria-live="polite" hidden></section></div><div id="log"></div></main>
@@ -317,7 +318,6 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
 <dialog id="adder" aria-label="Add clothes"></dialog>
 <dialog id="entry" aria-label="Logged outfit"></dialog>
 <dialog id="extras" aria-label="Accessories"></dialog>
-<dialog id="sell" aria-label="Worth selling"></dialog>
 <dialog id="settings" aria-label="Settings"></dialog>
 <dialog id="rowfilter" aria-label="Filter this row"></dialog>
 <input id="files" type="file" accept="image/*" multiple hidden>
