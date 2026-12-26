@@ -28,7 +28,7 @@
   const offOf = o => ({ ...(o.off || { layer: true }), ...(o.picks?.jumper === 'none' ? { jumper: true } : {}), ...('layerOn' in o ? { layer: !o.layerOn } : {}) });
   let sport = '', picks = { ...saved.picks }, locks = { ...saved.locks }, off = offOf(saved);
   const idList = v => [].concat(v || []).filter(x => typeof x === 'string');
-  let extras = idList(saved.extras), active = 'top';
+  let extras = idList(saved.extras), jacketOn = saved.jacketOn === true, active = 'top';
   // Which pairings Shuffle and the suggestions avoid. Everyone can switch them off in Settings.
   const RULES = { football: 'Keep football shirts away from jumpers, overshirts and smart clothes', heavy: 'No heavy coat over just a light top, and no shorts with thick knits or coats', patterns: 'Go easy on two patterns together' };
   let rules = {};
@@ -42,7 +42,7 @@
   let drafts = [], editing = null, busy = false;
 
   const keep = () => {
-    outfits[sport || 'everyday'] = { picks, locks, off, extras };
+    outfits[sport || 'everyday'] = { picks, locks, off, extras, jacketOn };
     if (real) { const { everyday, ...rest } = outfits; store.set('outfit', { ...everyday, ...rest }); }
   };
   const byId = id => items.find(i => i.id === id);
@@ -212,7 +212,7 @@
     keep();
     sport = to;
     const o = outfits[to || 'everyday'];
-    picks = { ...o.picks }; locks = { ...o.locks }; off = offOf(o); extras = idList(o.extras); rowFilter = {};
+    picks = { ...o.picks }; locks = { ...o.locks }; off = offOf(o); extras = idList(o.extras); jacketOn = o.jacketOn === true; rowFilter = {};
     for (const t in rowEls) { clearTimeout(rowEls[t].timer); rowEls[t].hand = false; }
     paintControls();
     renderRows();
@@ -537,7 +537,7 @@
     return [l - out, r + out, t, t + deep * (p.i.type === 'top' ? .85 : .4)];
   }
   // Typical laid-flat sizes in cm, so pieces are drawn in proportion to each other. The shape tells a coat from a jacket and shorts from trousers.
-  const ACROSS = [[/watch|ring\b|bracelet/i, 14], [/glasses|shades/i, 16], [/bag|backpack|rucksack|tote|holdall/i, 44], [/scarf|tie\b/i, 40], [/belt/i, 28]];
+  const ACROSS = [[/watch|ring\b|bracelet/i, 14], [/glasses|shades/i, 16], [/bag|backpack|rucksack|tote|holdall/i, 44], [/scarf|tie\b/i, 40], [/belt/i, 28], [/glove|mitten/i, 24]];
   const BODY = 50;
   const LONG = { head: 24, face: 16, neck: 40, wrist: 14, hand: 14, waist: 28, carried: 44 };
   function sizeOf(type, k, name, hem, place) {
@@ -569,12 +569,12 @@
   }
   const isLong = p => (p.full?.[1] ?? p.h) > 60; // trousers, not shorts
   const LOOK = { trousers: .9, shoes: 1.2, tuck: .45, tall: .93 }; // the last two: the part of a shoe behind the hem, and how much of the panel an outfit fills
-  const TUCKED = .2; // the part of a jacket's width that may go behind the outfit
+  const WEAR = 22; // cm kept free under a jacket for its button
   function lay(box, pieces) {
     const cw = box.clientWidth, ch = box.clientHeight;
     if (!cw || !ch) return;
     // As worn, in one column. Under a jumper, a top shows only as a strip of hem and as a collar drawn inside the neckline.
-    // Bottoms tuck under the hem. A closed jacket would hide everything, so it goes beside.
+    // Bottoms tuck under the hem. A closed jacket would hide everything, so it goes beside until it's put on.
     const of = t => pieces.find(p => p.i.type === t), top = of('top'), jumper = of('jumper'), bottoms = of('bottoms'), shoes = of('shoes');
     let layer = of('layer');
     // In the Outfit panel, trousers are drawn a little smaller than life and shoes a little bigger, which looks right on a flat outfit.
@@ -582,7 +582,7 @@
       tag = mini ? 'span' : 'button', scale = (p, by) => { p.full ??= [p.w, p.h]; p.w = p.full[0] * by; p.h = p.full[1] * by; };
     if (bottoms) scale(bottoms, home && isLong(bottoms) ? LOOK.trousers : 1);
     if (shoes) scale(shoes, home && bottoms && isLong(bottoms) ? LOOK.shoes : 1); // with shorts the whole shoe shows, so it stays as it is
-    const upper = top || jumper, column = [top, jumper, bottoms, shoes].filter(Boolean), jacketInside = !!layer && !upper;
+    const upper = top || jumper, column = [top, jumper, bottoms, shoes].filter(Boolean), jacketInside = !!layer && (!upper || (home && jacketOn));
     if (jacketInside) column.push(layer);
     const mid = Math.max(0, ...column.map(p => p.w)) / 2;
     // Where the body ends, which is above the end of the picture when the sleeves hang lower.
@@ -600,53 +600,66 @@
         if (!jumper.i.over) jumper.collar = collarIn(jumper, top);
       }
     }
-    if (jacketInside) { layer.y = 0; layer.z = 4; y = layer.h; }
+    if (jacketInside) {
+      // A jacket that's on covers what's under it, apart from a little hem. A long coat hangs over the trousers.
+      const long = layer.h > 90, under = jumper || top, none = { src: BLANK, x: mid, y: 0, w: .01, h: .01 };
+      layer.y = 0; layer.z = 5; y = long ? 71 : body(layer);
+      for (const p of [top, jumper]) if (p) { p.collar = ''; p.hang = { ...none, front: '' }; }
+      if (under && !long && !under.front && layer.edge && under.edge) { under.hang = hangIn(layer, under); under.z = 3; y += SHOWS; }
+    }
     if (bottoms) { bottoms.y = y ? y - 7 : 0; bottoms.z = 2; y = bottoms.y + bottoms.h; }
     if (shoes) { shoes.y = y ? y + (bottoms && isLong(bottoms) ? (shoes.h > shoes.w ? (home ? -LOOK.tuck * shoes.h : -5) : -2) : 2) : 0; }
     if (shoes) shoes.pair = home && bottoms ? pairUnder(bottoms, shoes) : null;
-    if (jacketInside) layer = null;
-    // Accessories go where they're worn: hats and glasses above the collar, watches at the cuff. A jacket goes beside the outfit
-    // with its near sleeve tucked behind, which leaves room to draw it all bigger, and anything else goes above or below that.
-    const small = pieces.filter(p => p.i.type === 'accessory'), tall = Math.max(150, y), GAP = 6, on = (...where) => small.filter(p => where.includes(placeOf(p.i)));
-    const outer = jumper || top || (jacketInside && of('layer')), cuffs = outer && outer.im && cuffsOf(outer), wrists = cuffs ? [...on('wrist'), ...on('hand')] : [];
+    const on = jacketInside && layer;
+    if (on) layer = null;
+    // Every accessory goes where it's worn: hats and glasses above the collar, a scarf over it, a belt on the waistband, watches
+    // at the cuff and a bag in the hand. Only one with no known place goes beside, under the jacket if that's there.
+    const small = pieces.filter(p => p.i.type === 'accessory'), tall = Math.max(150, y), GAP = 6, at = (...where) => small.filter(p => where.includes(placeOf(p.i)));
+    const outer = on || jumper || top, cuffs = outer && outer.im && cuffsOf(outer), set = new Set(), put = (p, x, y) => { p.x = x; p.y = y; p.z = 7; set.add(p); };
     let up = -3;
-    if (column.length) for (const p of [...on('face'), ...on('head')]) { p.x = mid - p.w / 2; p.y = up - p.h; up = p.y - 3; }
+    if (column.length) for (const p of [...at('face'), ...at('head')]) { put(p, mid - p.w / 2, up - p.h); up = p.y - 3; }
+    if (outer) at('neck').forEach((p, n) => put(p, mid - p.w / 2, 1 + n * 4));
+    if (bottoms) for (const p of at('waist')) {
+      if (p.w > p.h * 2.5) { const w = bottoms.w * .8; p.h *= w / p.w; p.w = w; } // a belt laid out straight spans the waistband
+      put(p, mid - p.w / 2, bottoms.y + 9 - p.h / 2);
+    }
     if (cuffs) {
-      const down = [0, 0], clear = 2;
-      wrists.forEach((p, n) => {
-        const side = layer ? 0 : n % 2, [fx, fy] = cuffs[side], short = fy * outer.h < body(outer) * .75; // bare arms: the wrist is about level with the hem
-        const ay = (short ? body(outer) - p.h * .6 : outer.y + fy * outer.h + 1) + down[side], by = column.filter(q => q === outer ? short : q === bottoms || q === shoes).filter(q => q.y < ay + p.h && q.y + (q === outer ? body(q) : q.h) > ay);
-        const bodyAt = q => q === outer && q.edge ? [q.x + q.edge.l * q.w, q.x + q.edge.r * q.w] : [q.x, q.x + q.w], cx = outer.x + fx * outer.w;
-        p.x = side ? Math.max(cx, ...by.map(q => bodyAt(q)[1] + clear + p.w / 2)) - p.w / 2 : Math.min(cx, ...by.map(q => bodyAt(q)[0] - clear - p.w / 2)) - p.w / 2;
-        p.y = ay; p.z = 6; down[side] += p.h + 2;
-      });
+      const down = [0, 0], clear = 2, bodyOf = q => q === outer && q.edge ? [q.x + q.edge.l * q.w, q.x + q.edge.r * q.w] : [q.x, q.x + q.w];
+      // Both hands are free unless a jacket, or the button to take it off, is on the right. The first watch and the first bag take different ones.
+      const hold = (p, side) => {
+        const [fx, fy] = cuffs[side], short = fy * outer.h < body(outer) * .75; // bare arms: the wrist is about level with the hem
+        const top = (short ? body(outer) - p.h * (p.h > 20 ? .2 : .6) : outer.y + fy * outer.h + 1) + down[side];
+        const by = column.filter(q => q === outer ? short : q === bottoms || q === shoes).filter(q => q.y < top + p.h && q.y + (q === outer ? body(q) : q.h) > top).map(bodyOf), cx = outer.x + fx * outer.w;
+        put(p, (side ? Math.max(cx, ...by.map(b => b[1] + clear + p.w / 2)) : Math.min(cx, ...by.map(b => b[0] - clear - p.w / 2))) - p.w / 2, top);
+        down[side] += p.h + 2;
+      };
+      [...at('wrist'), ...at('hand')].forEach((p, n) => hold(p, layer || on ? 0 : n % 2));
+      at('carried').forEach((p, n) => hold(p, layer || on ? 0 : (n + 1) % 2));
     }
     const edgeAt = (from, to) => Math.max(0, ...column.filter(p => p.y < to && p.y + p.h > from).map(p => p.x + p.w)); // how far right the outfit reaches there
-    const byNeck = on('neck'), done = [...byNeck, ...wrists, ...(column.length ? on('face', 'head') : [])], rest = small.filter(p => !done.includes(p));
-    // Lines of accessories, longer ones only when they would otherwise run past the shoes.
-    const lines = (set, most) => set.reduce((all, p) => { const l = all.at(-1); if (l && l.w + GAP + p.w <= most) { l.w += GAP + p.w; l.h = Math.max(l.h, p.h); l.set.push(p); } else all.push({ w: p.w, h: p.h, set: [p] }); return all; }, []);
+    // Lines of the rest, longer ones only when they would otherwise run past the shoes.
+    const rest = small.filter(p => !set.has(p)), lines = most => rest.reduce((all, p) => { const l = all.at(-1); if (l && l.w + GAP + p.w <= most) { l.w += GAP + p.w; l.h = Math.max(l.h, p.h); l.set.push(p); } else all.push({ w: p.w, h: p.h, set: [p] }); return all; }, []);
     const high = l => l.reduce((n, r) => n + r.h + GAP, 0);
-    let most = layer ? layer.w * .8 : 30, over, under;
-    do { over = lines(byNeck, most); under = lines(rest, most); most *= 1.3; } while (high(over) + high(under) + (layer ? layer.h : 0) > tall && most < 400);
-    const place = (rows, x, y) => { for (const r of rows) { let at = x - r.w / 2; for (const p of r.set) { p.x = at; p.y = y + (r.h - p.h) / 2; at += p.w + GAP; } y += r.h + GAP; } };
+    let most = layer ? layer.w * .8 : 30, under;
+    do { under = lines(most); most *= 1.3; } while (high(under) + (layer ? layer.h + WEAR : 0) > tall && most < 400);
+    const place = (x, y) => { for (const r of under) { let l = x - r.w / 2; for (const p of r.set) { p.x = l; p.y = y + (r.h - p.h) / 2; l += p.w + GAP; } y += r.h + GAP; } };
     if (layer) {
-      layer.y = Math.max(high(over), (tall - high(over) - layer.h - high(under)) / 2 + high(over));
-      const waist = bottoms ? bottoms.x + bottoms.w : mid * 2, sleeve = layer.w * TUCKED;
-      layer.x = Math.max(waist, mid * 2 - sleeve) - sleeve * .5; layer.z = -1;
-      const x = layer.x + layer.w / 2 + sleeve * .25;
-      place(over, x, layer.y - high(over)); place(under, x, layer.y + layer.h + GAP);
-    } else {
-      // With no jacket, a scarf goes beside the neck and the rest beside the hip, in the space a top's sleeves leave.
-      const beside = (rows, y) => { const w = Math.max(...rows.map(r => r.w)); place(rows, (column.length ? edgeAt(y, y + high(rows)) + GAP : 0) + w / 2, y); };
-      if (over.length) beside(over, 4);
-      if (under.length) beside(under, Math.min(Math.max(high(over) + 4, upper ? body(upper) + GAP : 4), Math.max(high(over) + 4, tall - high(under))));
+      layer.y = Math.max(0, (tall - layer.h - WEAR - high(under)) / 2);
+      layer.x = edgeAt(layer.y, layer.y + layer.h) + 3;
+      place(layer.x + layer.w / 2, layer.y + layer.h + WEAR);
+    } else if (under.length) {
+      const y = Math.max(4, Math.min(upper ? body(upper) + GAP : 4, tall - high(under)));
+      place((column.length ? edgeAt(y, y + high(under)) + GAP : 0) + Math.max(...under.map(r => r.w)) / 2, y);
     }
     const shown = pieces.map(p => ({ ...p, ...p.hang })); // under a jumper, a top takes up only its strip of hem
     const left = Math.min(...pieces.map(p => p.x)), above = Math.min(...shown.map(p => p.y));
     for (const p of shown) { p.x -= left; p.y -= above; } // a hat or a watch can reach past the clothes
     const W = Math.max(...pieces.map(p => p.x + p.w)) - left, H = Math.max(...shown.map(p => p.y + p.h)), k = Math.min((cw - (mini ? 0 : 8)) / W, (home ? ch * LOOK.tall : ch - 8) / H), ox = (cw - W * k) / 2, oy = (ch - H * k) / 2;
     // The whole of an open overshirt lies behind everything, and its front panels go on again over the top and the bottoms.
-    const html = shown.map(p => (p.front ? `<img class="cloth back" src="${esc(p.src)}" alt="" draggable="false" style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px">` : '') + `<${tag} ${mini ? '' : `data-open="${esc(p.i.id)}" aria-label="${esc(nameOf(p.i))}" `}style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px;z-index:${p.z}">${p.pair || `<img class="cloth" src="${esc(p.front || p.src)}" alt="" draggable="false">`}${p.collar || ''}</${tag}>`).join('');
+    let html = shown.map(p => (p.front ? `<img class="cloth back" src="${esc(p.src)}" alt="" draggable="false" style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px">` : '') + `<${tag} ${mini ? '' : `data-open="${esc(p.i.id)}" aria-label="${esc(nameOf(p.i))}" `}style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px;z-index:${p.z}">${p.pair || `<img class="cloth" src="${esc(p.front || p.src)}" alt="" draggable="false">`}${p.collar || ''}</${tag}>`).join('');
+    // The button that puts the jacket on or takes it off: under it while it's beside, and next to the trousers once it's on.
+    const coat = box.id === 'stage' && upper && shown.find(p => p.i.type === 'layer'), wide = on ? 76 : 88;
+    if (coat) html += `<button class="quiet wearit" data-jacket aria-label="${on ? 'Take off' : 'Wear'} ${esc(nameOf(coat.i))}" style="left:${Math.min(cw - wide, on ? ox + (bottoms ? bottoms.x - left + bottoms.w : coat.x + coat.w * .6) * k + 12 : ox + (coat.x + coat.w / 2) * k - wide / 2).toFixed(1)}px;top:${Math.min(ch - 44, oy + (coat.y + coat.h) * k + 10).toFixed(1)}px;width:${wide}px">${on ? 'Take off' : 'Wear'}</button>`;
     if (box.sig !== html) { box.innerHTML = html; box.sig = html; }
   }
   // The end of each sleeve, as fractions of the picture: followed in from each side until the outline turns up into the armpit or drops to the body's hem.
@@ -1636,7 +1649,7 @@
   $('wear').onclick = wearToday;
   $('view').onclick = () => show('look');
   $('unwear').onclick = () => { const w = loggedNow(); if (w) removeWear(w.id, true); };
-  $('stage').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openItem(b.dataset.open); });
+  $('stage').addEventListener('click', e => { if (e.target.closest('[data-jacket]')) { jacketOn = !jacketOn; keep(); layLook(); $('stage').querySelector('[data-jacket]')?.focus({ preventScroll: true }); return; } const b = e.target.closest('[data-open]'); if (b) openItem(b.dataset.open); });
   $('daily').addEventListener('click', e => {
     const b = e.target.closest('button'), w = b && wears.find(x => x.id === (b.dataset.editwear || b.dataset.delwear));
     if (!b) return;
