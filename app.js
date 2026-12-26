@@ -487,24 +487,22 @@
       let hl = 100, hr = 100;
       while (solid(hl - 1)) hl--;
       while (solid(hr)) hr++;
-      return { neck: wide > .1 && wide < .45 ? [l / w, r / w, Math.min(topAt(l), topAt(r)) / h, wide * w / h] : null, hem: hr - hl > 40 ? hemOf(im, hl / w, hr / w) : null };
+      return { neck: wide > .1 && wide < .45 ? [l / w, r / w, Math.min(topAt(l), topAt(r)) / h, wide * w / h] : null, hem: hr - hl > 40 ? { l: hl / w, r: hr / w } : null, edge: edgeOf(im) };
     } catch { return {}; }
   }
-  // The bottom edge between the sleeves: where it starts and ends across the picture, and how far down it is along the way.
+  // The bottom edge of the body: where it starts and ends across the picture, and how far down it is along the way.
+  // It's followed from the middle outwards and ends where the outline turns up, at a side seam, a ribbed hem that
+  // draws in, a shirt tail or a sleeve. So whatever hangs from it can never stick out past the sides.
   const HEM = 48;
-  function hemOf(im, l, r) {
+  function edgeOf(im) {
     const w = 600, h = Math.round(w * im.naturalHeight / im.naturalWidth), c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(im, 0, 0, w, h);
-    const d = x.getImageData(0, 0, w, h).data, inset = (r - l) * .02, raw = [];
-    l += inset; r -= inset;
-    for (let i = 0; i <= HEM; i++) {
-      const col = Math.round((l + (r - l) * i / HEM) * (w - 1));
-      let y = h - 1;
-      while (y > h * .8 && d[(y * w + col) * 4 + 3] < 128) y--;
-      raw.push((y + 1) / h);
-    }
-    const low = raw.map((_, i) => { const near = raw.slice(Math.max(0, i - 3), i + 4); return near.reduce((a, b) => a + b) / near.length; });
-    return { l, r, low };
+    const d = x.getImageData(0, 0, w, h).data, cols = Array.from({ length: w }, (_, i) => { let y = h - 1; while (y >= 0 && d[(y * w + i) * 4 + 3] < 128) y--; return y + 1; });
+    const NEAR = 6, STEEP = .5, end = by => { let i = w / 2; while (cols[i + by * NEAR] > 0 && Math.abs(cols[i + by * NEAR] - cols[i]) <= NEAR * STEEP) i += by; return i - by * 3; };
+    const l = end(-1), r = end(1);
+    if (r - l < w * .15) return null;
+    const raw = Array.from({ length: HEM + 1 }, (_, i) => cols[Math.round(l + (r - l) * i / HEM)] / h);
+    return { l: l / w, r: r / w, low: raw.map((_, i) => { const near = raw.slice(Math.max(0, i - 3), i + 4); return near.reduce((a, b) => a + b) / near.length; }) };
   }
   // The opening of a jumper, or the whole collar of a top, in fractions of its picture. Falls back to typical proportions.
   function neckBox(p) {
@@ -539,7 +537,7 @@
     drawLook.pieces = pieces;
     layLook();
   }
-  const measure = set => Promise.all(set.map(async i => { const src = pic(i, true), front = i.open && i.frontId ? url(i.frontId) : ''; const { k, im, neck, hem } = await shapeOf(src); const inside = i.open && i.insideId ? (await shapeOf(url(i.insideId))).im : null; if (front) await shapeOf(front); return { i, src, front, im, neck, hem, inside, ...sizeOf(i.over ? 'top' : i.type, k, nameOf(i), hem) }; }));
+  const measure = set => Promise.all(set.map(async i => { const src = pic(i, true), front = i.open && i.frontId ? url(i.frontId) : ''; const { k, im, neck, hem, edge } = await shapeOf(src); const inside = i.open && i.insideId ? (await shapeOf(url(i.insideId))).im : null; if (front) await shapeOf(front); return { i, src, front, im, neck, edge, inside, ...sizeOf(i.over ? 'top' : i.type, k, nameOf(i), hem) }; }));
   function layLook() {
     const box = $('stage'), pieces = drawLook.pieces || [];
     if (pieces.length) { lay(box, pieces); lay($('mini'), pieces); }
@@ -561,11 +559,13 @@
     const upper = top || jumper, column = [top, jumper, bottoms, shoes].filter(Boolean), jacketInside = layer && !upper;
     if (jacketInside) column.push(layer);
     const mid = Math.max(0, ...column.map(p => p.w)) / 2;
+    // Where the body ends, which is above the end of the picture when the sleeves hang lower.
+    const body = p => p.edge ? Math.max(...p.edge.low) * p.h : p.h;
     let y = 0;
     for (const p of pieces) { p.z = 1; p.hang = null; p.collar = ''; p.x = mid - p.w / 2; }
-    if (top) { top.y = 0; top.z = 3; y = top.h; }
+    if (top) { top.y = 0; top.z = 3; y = body(top); }
     if (jumper) {
-      jumper.y = 0; jumper.z = 4; y = jumper.h;
+      jumper.y = 0; jumper.z = 4; y = body(jumper);
       const through = top && jumper.inside && showIn(jumper, top);
       if (through) { top.hang = through; top.z = 5; }
       else if (top) {
@@ -657,11 +657,12 @@
     shoes.x = l; shoes.w = r - l;
     return html;
   }
-  // The strip of a top that hangs out below a jumper. It's bent to run parallel to the jumper's hem, as wide as the
-  // jumper, and rounded up under it at both ends. The strip starts out of sight behind the jumper.
+  // The strip of a top that hangs out below a jumper. It's bent to run parallel to the jumper's hem, no wider
+  // than it, and rounded up under it at both ends. The strip starts out of sight behind the jumper.
   const SHOWS = 1.75, BEHIND = 4, hangs = new Map(); // cm
   function hangIn(jumper, top) {
-    const edge = jumper.hem || { l: .28, r: .72, low: Array(HEM + 1).fill(1) }, own = top.hem || { l: .25, r: .75, low: Array(HEM + 1).fill(1) };
+    const edge = jumper.edge, own = top.edge;
+    if (!edge || !own) return { src: BLANK, x: jumper.x + jumper.w / 2, y: jumper.y, w: .01, h: .01 }; // no clear hem to follow: only the collar shows
     const at = (v, f) => { const i = Math.min(HEM - 1e-6, f * HEM), n = i | 0; return v[n] + (v[n + 1] - v[n]) * (i - n); };
     const w = (edge.r - edge.l) * jumper.w, from = Math.min(...edge.low) * jumper.h - BEHIND, h = jumper.h + SHOWS - from;
     const key = jumper.src + ' ' + top.src;
