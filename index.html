@@ -253,12 +253,11 @@ body.drop{outline:2px dashed var(--ink);outline-offset:-10px}
   .rows{flex:1.6;container-type:size;padding:0;overflow-x:hidden}
   .panel{border-left:1px solid var(--line);min-width:350px}
   .slot{height:36px;min-height:0}.slot button{min-height:36px}
-  /* The rows share out whatever height the window leaves after the Sport line and the names: the first four rows, 3.7 times --u tall, fill it. Accessories and coats are a scroll down. */
-  .rows .row{--cap:60px;--side:280px;margin:0;padding-bottom:12px;display:grid;grid-template-columns:var(--side) minmax(0,1fr);
-    --u:clamp(36px,calc((100cqh - 38px - 4*var(--cap))/3.7),230px);--tile:max(calc(var(--u)*1.14),134px)}
-  .rows .row[data-row=jumper]{--h:.9}.rows .row[data-row=bottoms]{--h:1.3}.rows .row:is([data-row=shoes],[data-row=accessory]){--h:.6}
+  /* The rows share out whatever height the window leaves after the Sport line and the names: the first four rows fill it, all the same height. Accessories and coats are a scroll down. */
+  .rows .row{--cap:60px;--side:280px;margin:0;padding-bottom:12px;min-height:calc(var(--u) + var(--cap));display:grid;grid-template-columns:var(--side) minmax(0,1fr);
+    --u:clamp(36px,calc((100cqh - 38px - 4*var(--cap))/4),230px);--tile:max(calc(var(--u)*1.14),134px)}
   .rows .track{padding-left:0;--g:0px}
-  .rows .pic{height:calc(var(--u)*var(--h,.9));padding:2px}
+  .rows .pic{height:var(--u);padding:2px}.rows .row:is([data-row=shoes],[data-row=accessory]) .pic{padding-top:calc(var(--u)*.35)}
   .rows .cap{height:45px;min-height:0;padding-bottom:0;font-size:14.5px;line-height:1.2}
   .rows .cap small{display:none}
   /* 44px targets around small icons: the first one reaches into the gutter so its icon lines up with the heading. */
@@ -267,7 +266,7 @@ body.drop{outline:2px dashed var(--ink);outline-offset:-10px}
   /* On the line with the arrows, so it never competes with the name and count. */
   .rowhead .swap{order:3;height:44px;margin-left:auto;padding:0 2px}
   .rowhead::before{content:"";order:-1;flex:0 0 100%}
-  .rowhead [data-lock],.rowhead [data-lock][hidden]~[data-off]{margin-left:-13px}.rowhead [data-lock]{order:0}.rowhead [data-off]{order:1}.rowhead .step{order:2}
+  .rowhead [data-lock]{margin-left:-13px;order:0}.rowhead [data-off]{order:1}.rowhead .step{order:2}
   .rowhead [data-lock],.rowhead [data-off],.rowhead .step{width:44px;height:44px;padding:0}
   .rows .blank{align-self:center;padding:0}
   .bar{display:none}

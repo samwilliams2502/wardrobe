@@ -157,7 +157,7 @@
     for (const t in rowEls) {
       const b = rowEls[t].el.querySelector('[data-lock]');
       b.innerHTML = lockIcon(locks[t]);
-      b.title = locks[t] ? 'Unlock' : 'Lock: keep this when shuffling';
+      b.title = locks[t] ? 'Unlock' : t === 'accessory' ? 'Lock: keep these as they are' : 'Lock: keep this when shuffling';
       b.setAttribute('aria-pressed', !!locks[t]);
       b.setAttribute('aria-label', `Lock ${TYPES[t][0].toLowerCase()}`);
       rowEls[t].el.classList.toggle('locked', !!locks[t]);
@@ -172,7 +172,7 @@
   function paintRow(t) {
     const r = rowEls[t], n = r.ids.indexOf(now[t]);
     if (t === 'accessory') return paintExtras();
-    r.el.querySelectorAll('.step').forEach(b => { b.hidden = r.ids.length < 2; b.disabled = !!locks[t] || !r.ids[n + +b.dataset.step]; });
+    r.el.querySelectorAll('.step').forEach(b => { b.disabled = !!locks[t] || !r.ids[n + +b.dataset.step]; });
     if (t !== 'jumper') return;
     const s = r.el.querySelector('.swap'), i = byId(now[t]);
     s.hidden = !i?.openImageId || isOff(t);
@@ -184,12 +184,12 @@
 
   const pickBox = (p, i, on) => `<label><input type="checkbox" id="${p}-i-${esc(i.id)}" data-k="itemIds" value="${esc(i.id)}" ${on ? 'checked' : ''}><span class="pic"><img class="cloth" src="${esc(pic(i))}" alt=""></span><span class="cap"><b>${esc(nameOf(i))}</b></span></label>`;
 
-  // Any number of accessories can be on at once, so a tap puts one on or takes it off, and the arrows only move the row along.
+  // Any number of accessories can be on at once, so a tap puts one on or takes it off (or opens it, in a locked row), and the arrows only move the row along.
   function paintExtras() {
     const r = rowEls.accessory, on = worn().map(i => i.id), over = reach(r) > 0;
     [...r.track.children].forEach((li, n) => { const is = on.includes(r.ids[n]); li.classList.toggle('on', is); li.firstElementChild.setAttribute('aria-pressed', is); });
-    r.el.querySelectorAll('.step').forEach(b => { b.hidden = !over; });
-    r.el.querySelector('[data-off]').hidden = !r.ids.some(id => extras.includes(id));
+    r.el.querySelectorAll('.step').forEach(b => { b.disabled = !over; });
+    r.el.querySelector('[data-off]').disabled = !r.ids.some(id => extras.includes(id));
   }
   function wearExtra(id) {
     if (isOff('accessory')) { delete off.accessory; extras = [id]; }
@@ -224,10 +224,11 @@
       r.ids = list.map(i => i.id);
       r.track.innerHTML = list.map(i => `<li>${tile(i, '', true)}</li>`).join('');
       r.track.hidden = !list.length;
-      r.el.querySelector('[data-lock]').hidden = !all.length || t === 'accessory'; r.el.querySelector('[data-off]').hidden = !all.length;
+      // Every row has the same controls in the same places. One with nothing to do is greyed out.
+      r.el.querySelector('[data-lock]').disabled = r.el.querySelector('[data-off]').disabled = !all.length;
       const f = r.el.querySelector('[data-filter]');
       r.el.querySelector('.num').textContent = on || !all.length ? '' : `(${all.length})`; // the filter shows its own count
-      f.hidden = all.length < 2; f.classList.toggle('in', on);
+      f.disabled = all.length < 2; f.classList.toggle('in', on);
       f.innerHTML = (on ? `<span>(${list.length}/${all.length})</span>` : '') + '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12L9.5 8.5V13l-3-1.5v-3z"/></svg>';
       f.setAttribute('aria-label', `Filter ${TYPES[t][0].toLowerCase()}${on ? `, showing ${list.length} of ${all.length}` : ''}`); f.title = 'Filter';
       const blank = r.el.querySelector('.blank');
@@ -1559,8 +1560,8 @@
     }
     else if ('filter' in b.dataset) { paintRowFilter(t); $('rowfilter').showModal(); }
     else if (b.classList.contains('swap')) { setOpen(picks[t], !isOpen(byId(picks[t]))); renderRows(); paintRow(t); }
-    else if (b.dataset.pick && t === 'accessory') wearExtra(b.dataset.pick);
-    else if (b.dataset.pick) { const id = b.dataset.pick; if ((id !== picks[t] && !locks[t]) || (id === picks[t] && isOff(t))) setPick(t, id, true); else openItem(id); }
+    else if (b.dataset.pick && t === 'accessory' && !locks[t]) wearExtra(b.dataset.pick);
+    else if (b.dataset.pick) { const id = b.dataset.pick; if ((id !== picks[t] && !locks[t]) || (id === picks[t] && t !== 'accessory' && isOff(t))) setPick(t, id, true); else openItem(id); }
   });
   $('list').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openItem(b.dataset.open); });
   $('shuffle').onclick = $('shuffle2').onclick = shuffle;
