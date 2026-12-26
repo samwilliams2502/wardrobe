@@ -71,6 +71,8 @@
     const v = n && n.of === imageId ? [n.l, n.r, n.t, n.b] : [];
     return v.length && v.every(x => typeof x === 'number' && x >= 0 && x <= 1) && n.r - n.l > .05 && n.b - n.t > .02 ? { of: n.of, l: n.l, r: n.r, t: n.t, b: n.b } : null;
   }
+  // The outline of what shows inside a jacket's collar: its back, lining and label. It only counts for the picture it was traced on.
+  const openingOf = d => { const o = d.opening, ok = o && o.of === d.imageId && Array.isArray(o.points) && o.points.length > 2 && o.points.length < 200 && o.points.every(p => Array.isArray(p) && p.length === 2 && p.every(v => v >= 0 && v <= 1)); return ok && !d.useOriginal ? o.points : null; };
   // Data from the store is untrusted: keep only the shapes the page knows.
   function clean(id, d) {
     const s = v => typeof v === 'string' ? v : '', idOk = v => /^[\w-]{8,64}$/.test(v || '') ? v : '';
@@ -79,7 +81,7 @@
       colours: [].concat(d.colours || []).filter(c => has(COLOURS, c)), occasions: [].concat(d.occasions || []).filter(o => has(OCCASIONS, o)),
       brand: s(d.brand), size: s(d.size), price: typeof d.price === 'number' ? d.price : null, fitNotes: s(d.fitNotes), boughtWhere: s(d.boughtWhere), boughtWhen: s(d.boughtWhen),
       imageId: idOk(d.imageId), thumbId: idOk(d.thumbId), originalImageId: idOk(d.originalImageId), backImageId: idOk(d.backImageId), openImageId: idOk(d.openImageId), openThumbId: idOk(d.openThumbId), insideId: idOk(d.insideId), frontId: idOk(d.frontId), useOriginal: !!d.useOriginal, buttoned: d.buttoned === true, pinned: d.pinned === true, keep: d.keep === true, gift: d.gift === true, wornOn: has(PLACES, d.wornOn) ? d.wornOn : '', owned: Number.isInteger(d.owned) && d.owned > 1 && d.owned < 100 ? d.owned : 1, addedAt: s(d.addedAt),
-      neck: neckOf(d),
+      neck: neckOf(d), opening: openingOf(d),
     };
   }
 
@@ -588,7 +590,7 @@
     // Where the body ends, which is above the end of the picture when the sleeves hang lower.
     const body = p => p.edge ? Math.max(...p.edge.low) * p.h : p.h;
     let y = 0;
-    for (const p of pieces) { p.z = 1; p.hang = null; p.collar = ''; p.x = mid - p.w / 2; }
+    for (const p of pieces) { p.z = 1; p.hang = null; p.collar = ''; p.turned = ''; p.x = mid - p.w / 2; }
     if (top) { top.y = 0; top.z = 3; y = body(top); }
     if (jumper) {
       jumper.y = 0; jumper.z = 4; y = body(jumper);
@@ -601,11 +603,10 @@
       }
     }
     if (jacketInside) {
-      // A jacket that's on covers what's under it, apart from a little hem. A long coat hangs over the trousers.
-      const long = layer.h > 90, under = jumper || top, none = { src: BLANK, x: mid, y: 0, w: .01, h: .01 };
-      layer.y = 0; layer.z = 5; y = long ? 71 : body(layer);
-      for (const p of [top, jumper]) if (p) { p.collar = ''; p.hang = { ...none, front: '' }; }
-      if (under && !long && !under.front && layer.edge && under.edge) { under.hang = hangIn(layer, under); under.z = 3; y += SHOWS; }
+      // A jacket that's on covers what's under it, which then shows only inside its collar. A long coat hangs over the trousers.
+      layer.y = 0; layer.z = 5; y = layer.h > 90 ? 71 : body(layer);
+      for (const p of [top, jumper]) if (p) { p.collar = ''; p.hang = { src: BLANK, x: mid, y: 0, w: .01, h: .01, front: '' }; }
+      if (upper) layer.hang = overWhat(layer, jumper, top);
     }
     if (bottoms) { bottoms.y = y ? y - 7 : 0; bottoms.z = 2; y = bottoms.y + bottoms.h; }
     if (shoes) { shoes.y = y ? y + (bottoms && isLong(bottoms) ? (shoes.h > shoes.w ? (home ? -LOOK.tuck * shoes.h : -5) : -2) : 2) : 0; }
@@ -624,16 +625,30 @@
       put(p, mid - p.w / 2, bottoms.y + 9 - p.h / 2);
     }
     if (cuffs) {
-      const down = [0, 0], clear = 2, bodyOf = q => q === outer && q.edge ? [q.x + q.edge.l * q.w, q.x + q.edge.r * q.w] : [q.x, q.x + q.w];
+      const down = [0, 0], clear = 2, bodyOf = (q, from, to) => {
+        if (q === outer && q.edge) return [q.x + q.edge.l * q.w, q.x + q.edge.r * q.w];
+        const [a, b] = q === bottoms && q.im ? spanOf(q, (from - q.y) / q.h, (to - q.y) / q.h) : [0, 1]; // trousers are narrower at the waist than at the hem
+        return [q.x + a * q.w, q.x + b * q.w];
+      };
+      // A watch or bracelet goes across the arm, square to the sleeve and about as wide as its cuff. One pictured upright, with
+      // the strap running up and down, gets a quarter turn, which puts the top of the dial on the outside.
+      const turn = (p, side, lean, across) => {
+        const [w, h] = p.full ??= [p.w, p.h], upright = h > w * 1.15, by = Math.min(1, Math.max(9.5, Math.min(12, across * 1.05)) / Math.max(w, h));
+        const deg = (side ? -lean : lean) + (upright ? (side ? 90 : -90) : 0), a = deg * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), iw = w * by, ih = h * by, pc = v => (v * 100).toFixed(2) + '%';
+        p.w = iw * c + ih * s; p.h = iw * s + ih * c;
+        p.turned = `<img class="cloth" src="${esc(p.src)}" alt="" draggable="false" style="position:absolute;left:${pc((1 - iw / p.w) / 2)};top:${pc((1 - ih / p.h) / 2)};width:${pc(iw / p.w)};height:${pc(ih / p.h)};transform:rotate(${deg.toFixed(1)}deg)">`;
+      };
       // Both hands are free unless a jacket, or the button to take it off, is on the right. The first watch and the first bag take different ones.
-      const hold = (p, side) => {
-        const [fx, fy] = cuffs[side], short = fy * outer.h < body(outer) * .75; // bare arms: the wrist is about level with the hem
+      const hold = (p, side, wraps) => {
+        const [fx, fy, lean, across] = cuffs[side], short = fy * outer.h < body(outer) * .75; // bare arms: the wrist is about level with the hem
+        if (wraps) turn(p, side, short ? 8 : lean, short ? 9 : across * outer.w);
         const top = (short ? body(outer) - p.h * (p.h > 20 ? .2 : .6) : outer.y + fy * outer.h + 1) + down[side];
-        const by = column.filter(q => q === outer ? short : q === bottoms || q === shoes).filter(q => q.y < top + p.h && q.y + (q === outer ? body(q) : q.h) > top).map(bodyOf), cx = outer.x + fx * outer.w;
+        const by = column.filter(q => q === outer ? short : q === bottoms || q === shoes).filter(q => q.y < top + p.h && q.y + (q === outer ? body(q) : q.h) > top).map(q => bodyOf(q, top, top + p.h)), cx = outer.x + fx * outer.w;
         put(p, (side ? Math.max(cx, ...by.map(b => b[1] + clear + p.w / 2)) : Math.min(cx, ...by.map(b => b[0] - clear - p.w / 2))) - p.w / 2, top);
+        if (wraps && !short) { p.y -= p.h * .25; p.z = 1; } // tucked a little way up the sleeve
         down[side] += p.h + 2;
       };
-      [...at('wrist'), ...at('hand')].forEach((p, n) => hold(p, layer || on ? 0 : n % 2));
+      [...at('wrist'), ...at('hand')].forEach((p, n) => hold(p, layer || on ? 0 : n % 2, placeOf(p.i) === 'wrist'));
       at('carried').forEach((p, n) => hold(p, layer || on ? 0 : (n + 1) % 2));
     }
     const edgeAt = (from, to) => Math.max(0, ...column.filter(p => p.y < to && p.y + p.h > from).map(p => p.x + p.w)); // how far right the outfit reaches there
@@ -656,11 +671,46 @@
     for (const p of shown) { p.x -= left; p.y -= above; } // a hat or a watch can reach past the clothes
     const W = Math.max(...pieces.map(p => p.x + p.w)) - left, H = Math.max(...shown.map(p => p.y + p.h)), k = Math.min((cw - (mini ? 0 : 8)) / W, (home ? ch * LOOK.tall : ch - 8) / H), ox = (cw - W * k) / 2, oy = (ch - H * k) / 2;
     // The whole of an open overshirt lies behind everything, and its front panels go on again over the top and the bottoms.
-    let html = shown.map(p => (p.front ? `<img class="cloth back" src="${esc(p.src)}" alt="" draggable="false" style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px">` : '') + `<${tag} ${mini ? '' : `data-open="${esc(p.i.id)}" aria-label="${esc(nameOf(p.i))}" `}style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px;z-index:${p.z}">${p.pair || `<img class="cloth" src="${esc(p.front || p.src)}" alt="" draggable="false">`}${p.collar || ''}</${tag}>`).join('');
+    let html = shown.map(p => (p.front ? `<img class="cloth back" src="${esc(p.src)}" alt="" draggable="false" style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px">` : '') + `<${tag} ${mini ? '' : `data-open="${esc(p.i.id)}" aria-label="${esc(nameOf(p.i))}" `}style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px;z-index:${p.z}"${p.turned ? ' class="turned"' : ''}>${p.pair || p.turned || `<img class="cloth" src="${esc(p.front || p.src)}" alt="" draggable="false">`}${p.collar || ''}</${tag}>`).join('');
     // The button that puts the jacket on or takes it off: under it while it's beside, and next to the trousers once it's on.
-    const coat = box.id === 'stage' && upper && shown.find(p => p.i.type === 'layer'), wide = on ? 76 : 88;
-    if (coat) html += `<button class="quiet wearit" data-jacket aria-label="${on ? 'Take off' : 'Wear'} ${esc(nameOf(coat.i))}" style="left:${Math.min(cw - wide, on ? ox + (bottoms ? bottoms.x - left + bottoms.w : coat.x + coat.w * .6) * k + 12 : ox + (coat.x + coat.w / 2) * k - wide / 2).toFixed(1)}px;top:${Math.min(ch - 44, oy + (coat.y + coat.h) * k + 10).toFixed(1)}px;width:${wide}px">${on ? 'Take off' : 'Wear'}</button>`;
+    const coat = box.id === 'stage' && upper && shown.find(p => p.i.type === 'layer'), wide = on ? 100 : 92;
+    if (coat) html += `<button class="wearit" data-jacket aria-label="${on ? 'Take off' : 'Wear'} ${esc(nameOf(coat.i))}" style="left:${Math.min(cw - wide, on ? ox + (bottoms ? bottoms.x - left + bottoms.w : coat.x + coat.w * .6) * k + 12 : ox + (coat.x + coat.w / 2) * k - wide / 2).toFixed(1)}px;top:${Math.min(ch - 44, oy + (coat.y + coat.h) * k + 10).toFixed(1)}px;width:${wide}px"><span><svg viewBox="0 0 24 18" aria-hidden="true"><path d="M9.8 4.2a2.2 2.2 0 1 1 3 2c-.6.3-.8.7-.8 1.3v.5M12 8 2.6 14.2c-1 .7-.6 2.3.7 2.3h17.4c1.3 0 1.7-1.6.7-2.3z"/></svg>${on ? 'Take off' : 'Wear'}</span></button>`;
     if (box.sig !== html) { box.innerHTML = html; box.sig = html; }
+  }
+  // A jacket as it looks when it's on: the inside of its back is cut away, and what's worn under it shows there instead,
+  // with its collar just inside the top of the opening. Null when nothing inside shows, or it hasn't been traced.
+  const overs = new Map();
+  function overWhat(jacket, jumper, top) {
+    const under = jumper || top, points = jacket.i.opening;
+    if (!points || !jacket.im || !under.im) return null;
+    const key = [jacket.src, jumper?.src, top?.src].join(' ');
+    if (!overs.has(key)) {
+      let src = '';
+      try {
+        const { naturalWidth: w, naturalHeight: h } = jacket.im, k = w / jacket.w, sheet = () => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return [c, c.getContext('2d')]; }, [c, x] = sheet();
+        const xs = points.map(p => p[0] * w), ys = points.map(p => p[1] * h), mid = (Math.min(...xs) + Math.max(...xs)) / 2, high = Math.min(...ys), deep = Math.max(...ys) - high;
+        const trace = () => { x.beginPath(); points.forEach(([a, b]) => x.lineTo(a * w, b * h)); x.closePath(); };
+        const n = neckBox(under), uw = under.w * k, uh = under.h * k, ux = mid - uw * (n ? (n[0] + n[1]) / 2 : .5), uy = high + deep * .1 - uh * (n ? n[2] : 0);
+        x.drawImage(jacket.im, 0, 0);
+        x.globalCompositeOperation = 'destination-out'; trace(); x.fill();
+        x.globalCompositeOperation = 'destination-over'; // from here on, only behind the jacket, front to back
+        trace(); x.clip();
+        if (jumper && top?.im) {
+          const gap = jumper.inside && showIn(jumper, top) && gaps.get(jumper.src + ' ' + top.src), o = neckBox(jumper), t = neckBox(top);
+          if (gap) x.drawImage(gap.c, ux + gap.l * uw, uy + gap.t * uh, gap.w * uw, gap.h * uh);
+          else if (o && t) {
+            const [l, r, a, b] = o, sx = (r - l) / (t[1] - t[0]), sy = (b - a) / (t[3] - t[2]), [collar, y] = sheet();
+            y.beginPath(); y.ellipse(ux + (l + r) / 2 * uw, uy + a * uh, (r - l) / 2 * uw, (b - a) * uh, 0, 0, Math.PI); y.clip();
+            y.drawImage(top.im, ux + (l - t[0] * sx) * uw, uy + (a - t[2] * sy) * uh, sx * uw, sy * uh);
+            x.drawImage(collar, 0, 0);
+          }
+        }
+        x.drawImage(under.im, ux, uy, uw, uh);
+        src = c.toDataURL('image/png');
+      } catch {}
+      overs.set(key, src);
+    }
+    return overs.get(key) ? { src: overs.get(key) } : null;
   }
   // The end of each sleeve, as fractions of the picture: followed in from each side until the outline turns up into the armpit or drops to the body's hem.
   const sleeves = new Map();
@@ -676,7 +726,10 @@
           let most = 0;
           for (let n = 0; n < w * .45; n++) { const i = from + by * n, y = low(i); if (y < most - h * .04 || (n > w * .04 && y > most + h * .08)) break; most = Math.max(most, y); seen.push([i, y]); }
           const tip = seen.filter(([, y]) => y > most - h * .04);
-          return [(tip[0][0] + tip.at(-1)[0] + 1) / 2 / w, most / h];
+          // How far the arm leans out from straight down, in degrees, by the outside edge of the sleeve above the cuff.
+          const edge = y => { let n = 0; while (n < w / 2 && d[(Math.round(y) * w + from + by * n) * 4 + 3] < 128) n++; return n; }, lower = most - h * .06, upper = most - h * .3;
+          const lean = Math.max(0, Math.min(35, Math.atan2(edge(upper) - edge(lower), lower - upper) * 180 / Math.PI));
+          return [(tip[0][0] + tip.at(-1)[0] + 1) / 2 / w, tip.reduce((n, t) => n + t[1], 0) / tip.length / h, lean, tip.length / w];
         };
         got = [end(0, 1), end(w - 1, -1)];
       } catch {}
@@ -697,6 +750,17 @@
       on = full;
     }
     return runs.filter(([a, b]) => b - a > .02);
+  }
+  // How far across a picture reaches between two heights, all as fractions of it.
+  const spans = new Map();
+  function spanOf(p, from, to) {
+    const a = Math.max(0, Math.min(.98, from)).toFixed(2), b = Math.max(+a + .02, Math.min(1, to)).toFixed(2), key = [p.src, a, b].join(' ');
+    if (!spans.has(key)) {
+      let got = [0, 1];
+      try { const r = runsOf(p.im, +a, +b); if (r.length) got = [r[0][0], r.at(-1)[1]]; } catch {}
+      spans.set(key, got);
+    }
+    return spans.get(key);
   }
   // The middle of each trouser leg across the picture, read as low as the hems are at full width, as a hem can slope. Legs that touch there count as half the hem each.
   const legs = new Map();
@@ -796,7 +860,7 @@
           x.drawImage(top.im, mid - top.w * k * middle, NAPE * k, top.w * k, top.h * k);
           const o = Object.assign(document.createElement('canvas'), { width: r - l + 1, height: b - t + 1 });
           o.getContext('2d').drawImage(c, -l, -t);
-          got = { src: o.toDataURL('image/png'), l: l / w, t: t / h, w: o.width / w, h: o.height / h };
+          got = { c: o, src: o.toDataURL('image/png'), l: l / w, t: t / h, w: o.width / w, h: o.height / h };
         }
       } catch {}
       gaps.set(key, got);

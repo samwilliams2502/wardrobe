@@ -113,8 +113,12 @@ img{display:block;max-width:100%}
 .closet{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 var(--g) 32px}
 .look{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px var(--g) 16px;gap:12px}
 .stage{flex:1;min-height:0;position:relative;isolation:isolate}
-.stage button{position:absolute;min-height:0}.stage .wearit{min-height:44px;padding:0;background:#fff;font-size:15px;z-index:8}
-.stage .cloth{object-fit:fill;filter:drop-shadow(0 1px 1px rgb(0 0 0/.2)) drop-shadow(0 5px 8px rgb(0 0 0/.16))}.stage .back{position:absolute;z-index:0;pointer-events:none}
+.stage button{position:absolute;min-height:0}
+.stage .wearit{height:44px;padding:0;z-index:8;display:grid;place-items:center}
+.wearit span{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:36px;border-radius:18px;background:#fff;font-size:14px;white-space:nowrap;box-shadow:0 0 0 1px rgb(0 0 0/.08),0 2px 8px rgb(0 0 0/.12);transition:background .15s,color .15s}
+.wearit svg{width:19px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.wearit:active span{background:var(--ink);color:#fff}@media(hover:hover){.wearit:hover span{background:var(--ink);color:#fff}}
+.stage .cloth{object-fit:fill;filter:drop-shadow(0 1px 1px rgb(0 0 0/.2)) drop-shadow(0 5px 8px rgb(0 0 0/.16))}.stage .turned{filter:drop-shadow(0 1px 1px rgb(0 0 0/.2)) drop-shadow(0 3px 5px rgb(0 0 0/.16))}.stage .turned .cloth{filter:none}.stage .back{position:absolute;z-index:0;pointer-events:none}
 .collar{position:absolute;inset:0;pointer-events:none}.collar img{position:absolute;max-width:none}
 .stage p{position:absolute;inset:0;margin:auto;height:3em;text-align:center;color:var(--soft)}
 .wearline{display:flex;justify-content:center;align-items:center;gap:18px}
