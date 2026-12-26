@@ -136,7 +136,7 @@
   const lockIcon = on => `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7"/><path d="${on ? 'M5 7V5a3 3 0 016 0v2' : 'M5 7V4.5a3 3 0 015.8-1'}"/></svg>`;
 
   function buildRows() {
-    $('rows').innerHTML = `<div class="slot"></div>` + HOME.map(t => `
+    $('rows').innerHTML = `<div class="slot"><div id="sports"></div><div id="lists"><button class="link" data-list="buy">To buy<span class="num" data-count="buy"></span></button><button class="link" data-list="sell">To sell<span class="num" data-count="sell"></span></button></div></div>` + HOME.map(t => `
       <section class="row" data-row="${t}" aria-label="${TYPES[t][0]}">
         <div class="rowhead"><h2>${esc(TYPES[t][0])}&nbsp;<span class="num"></span></h2>
           <button class="step" data-step="-1" aria-label="Previous">‹</button><button class="step" data-step="1" aria-label="Next">›</button>
@@ -206,9 +206,11 @@
   let choosing = false;
   function paintSport() {
     const html = choosing || sport ? ['', ...SPORTS].map(k => `<button data-sport="${k}" aria-pressed="${k === sport}">${k ? OCCASIONS[k] : 'Everyday'}</button>`).join('')
-      : '<button class="link" data-sport="choose" aria-expanded="false">Sport</button>', slot = $('rows').querySelector('.slot');
+      : '<button class="link" data-sport="choose" aria-expanded="false">Sport</button>', slot = $('sports');
     if (slot.sig !== html) { slot.innerHTML = html; slot.sig = html; }
   }
+  // How many are on a list, on its tab and on the phone's shortcut to it.
+  const listCount = (list, n) => document.querySelectorAll(`[data-count=${list}]`).forEach(el => { el.textContent = n ? ` (${n})` : ''; });
   function setSport(to) {
     if (sport === to) return;
     keep();
@@ -1586,7 +1588,7 @@
   const toSell = () => real && wearsReady ? window.whatToSell(items, wears, today()) : null;
   function paintSell() {
     const s = toSell();
-    $('sellcount').textContent = s?.list.length ? ` (${s.list.length})` : '';
+    listCount('sell', s?.list.length);
     if ($('sell').hidden) return;
     if (!s) { $('sell').innerHTML = `<p class="empty">${real ? 'Opening your wear log…' : 'Once your own clothes are in, the ones you hardly wear show up here.'}</p>`; return; }
     const at = $('sell').scrollTop, more = $('sell').querySelector('details')?.open, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -1619,7 +1621,7 @@
   const wantRef = id => db.doc('wants/' + id), failed = e => toast(dbMessage(e));
   function renderWants() {
     const left = wants.filter(w => !w.bought), got = wants.filter(w => w.bought);
-    $('buycount').textContent = left.length ? ` (${left.length})` : '';
+    listCount('buy', left.length);
     if (wantOpen && !wants.some(w => w.id === wantOpen)) wantOpen = '';
     if (wantOpen && $('wantform')?.dataset.id === wantOpen) return; // don't wipe what's being typed
     const row = w => `<li>${w.id === wantOpen ? `<form class="fields" id="wantform" data-id="${esc(w.id)}">${text('b', 'name', 'What', w.name, 'maxlength="80"')}${text('b', 'price', 'Budget (£)', w.price ?? '', 'inputmode="decimal"')}
@@ -1689,6 +1691,7 @@
       if (choosing) paintSport(); else { setSport(to); paintSport(); }
       if (by) $('rows').querySelector(choosing ? '[data-sport=gym]' : '[data-sport][aria-pressed=true],[data-sport=choose]')?.focus();
     }
+    else if (b.dataset.list) show(b.dataset.list);
     else if (b.dataset.step) move(t, +b.dataset.step);
     else if ('lock' in b.dataset) { locks[t] = !locks[t]; place(t); paintControls(); keep(); }
     // A tap picks an item. A tap on the pick, or in a locked row, opens it.

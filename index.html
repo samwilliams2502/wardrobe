@@ -100,7 +100,7 @@ img{display:block;max-width:100%}
 .on .cap{border-top-color:var(--ink);color:var(--ink)}
 .none{display:grid;place-items:center;font:400 17px var(--serif);color:var(--soft)}
 .blank{padding:4px var(--g) 14px;color:var(--soft)}
-.slot{padding:0 var(--g);display:flex;flex-wrap:wrap;gap:0 18px;min-height:44px}.slot [aria-pressed]{color:var(--soft)}.slot [aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.slot{padding:0 var(--g);display:flex;flex-wrap:wrap;gap:0 18px;min-height:44px}#sports,#lists{display:flex;gap:0 18px}#lists{margin-left:auto}.slot [aria-pressed]{color:var(--soft)}.slot [aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 
 /* reordering */
 .piece{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -277,7 +277,7 @@ body.drop{outline:2px dashed var(--ink);outline-offset:-10px}
   .rowhead [data-lock]{margin-left:-13px;order:0}.rowhead [data-off]{order:1}.rowhead .step{order:2}
   .rowhead [data-lock],.rowhead [data-off],.rowhead .step{width:44px;height:44px;padding:0}
   .rows .blank{align-self:center;padding:0}
-  .bar{display:none}
+  .bar,#lists{display:none}
   #toast{bottom:28px}
 }
 @media(max-width:899px){#shuffle2{display:none}body[data-view=look] #toast{bottom:140px}}
@@ -297,7 +297,7 @@ body[data-view=daily] .panes,body[data-view=daily] .bar,body[data-view=daily] #s
 <div class="panes">
   <main class="pane rows" id="rows" aria-label="Pick an outfit"></main>
   <section class="pane panel" id="panel" aria-label="Outfit and closet">
-    <div class="ptabs"><button id="p-look">Outfit</button><button id="p-all">Everything</button><button id="p-buy">To buy<span class="num" id="buycount"></span></button><button id="p-sell">To sell<span class="num" id="sellcount"></span></button></div>
+    <div class="ptabs"><button id="p-look">Outfit</button><button id="p-all">Everything</button><button id="p-buy">To buy<span class="num" data-count="buy"></span></button><button id="p-sell">To sell<span class="num" data-count="sell"></span></button></div>
     <div class="look" id="look"><div class="stage" id="stage"></div><div class="wearline"><button class="main" id="wear">Wear today</button><button class="link" id="unwear" hidden>Undo</button></div></div>
     <div class="closet" id="closet">
     <div class="tools">
