@@ -9,6 +9,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob: https://api.github.com; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff">
+<!-- Always light: "only" stops browsers darkening the page themselves, and the last one does the same for the Dark Reader extension. -->
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/hanger.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -22,7 +25,7 @@
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
 @font-face{font-family:Newsreader;src:url(fonts/newsreader.woff2) format("woff2");font-weight:200 800;font-display:swap}
 /* --top: iPhones blur whatever sits just below the status bar too, so start clear of that. */
-:root{--clear:min(env(safe-area-inset-top,0px),18px);--top:calc(env(safe-area-inset-top,0px) + var(--clear));color-scheme:light;--ink:#141414;--soft:#6b6b6b;--line:#dedede;--g:20px;--serif:Newsreader,"Iowan Old Style",Georgia,serif}
+:root{--clear:min(env(safe-area-inset-top,0px),18px);--top:calc(env(safe-area-inset-top,0px) + var(--clear));color-scheme:only light;--ink:#141414;--soft:#6b6b6b;--line:#dedede;--g:20px;--serif:Newsreader,"Iowan Old Style",Georgia,serif}
 /* Opened from an iPhone's Home Screen the page starts under the status bar, so the inset above is 0 and the blur still reaches about 36px in.
    Only iPhones and iPads know this property. Lying on its side, a phone has no status bar. */
 @supports(-webkit-touch-callout:none){@media(min-height:500px){:root{--clear:24px}}}
