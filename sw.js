@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the device so it opens at once and works offline.
 // Bump VERSION with every change to any file below, or installed copies keep the old one.
 // Clothes are not in here: they live in the browser's database (data.js).
-const VERSION = 'wardrobe-21';
+const VERSION = 'wardrobe-22';
 const FILES = ['./', 'data.js', 'samples.js', 'images.js', 'sell.js', 'app.js', 'DATA-FORMAT.md', 'manifest.webmanifest', 'fonts/figtree.woff2', 'fonts/newsreader.woff2',
   'icons/hanger.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'vendor/qrcode-2.0.4.js', 'vendor/jsqr-1.4.0.js',
   'print/pdf.js', 'print/jspdf-4.2.1.umd.min.js', 'print/figtree.ttf', 'print/newsreader.ttf'];
