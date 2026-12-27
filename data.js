@@ -350,6 +350,9 @@
     });
   }
 
+  // What "all here" is noted down as. It names the kinds of picture too, so that after an update that adds one, the device
+  // looks again for pictures the older version didn't know to download.
+  const whole = commit => [commit, ...PICTURES].join(' ');
   async function syncOnce(to) {
     const at = to.owner + '/' + to.repo;
     if (checked?.at !== at) checked = { at, ...await inspect(to) }; // once each time the app opens
@@ -358,7 +361,7 @@
       const [head, past, seen] = [await headOf(to, branch), await getMeta('past', []), await getMeta('head', '')];
       if (link !== to) return;
       const idle = !countWaiting() && !(await getMeta('drop', [])).length;
-      if (idle && head === await getMeta('whole', '')) return; // nothing new on either side
+      if (idle && whole(head) === await getMeta('whole', '')) return; // nothing new on either side
       // Right after a save GitHub can briefly answer with the commit before it. That is old news, not a change.
       const stale = past.includes(head) && seen && head !== seen;
       let now = tree?.commit === (stale ? seen : head) && tree.at === at ? tree : { ...await treeOf(to, stale ? seen : head), at };
@@ -369,7 +372,7 @@
         tree = { ...next, at };
         await fetchPictures(to, tree);
         await tidy(tree);
-        await setMeta('whole', tree.commit);
+        await setMeta('whole', whole(tree.commit));
         await loadAll();
         return;
       } catch (e) { if (e.code !== 'clash') throw e; tree = null; await new Promise(ok => setTimeout(ok, 400 * (go + 1) + Math.random() * 400)); } // someone else saved first: take theirs in and try again
