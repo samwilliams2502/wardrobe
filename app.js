@@ -191,10 +191,10 @@
 
   const pickBox = (p, i, on) => `<label><input type="checkbox" id="${p}-i-${esc(i.id)}" data-k="itemIds" value="${esc(i.id)}" ${on ? 'checked' : ''}><span class="pic"><img class="cloth" src="${esc(pic(i))}" alt=""></span><span class="cap"><b>${esc(nameOf(i))}</b></span></label>`;
 
-  // Any number of accessories can be on at once, so a tap puts one on or takes it off (or opens it, in a locked row), and the arrows only move the row along.
+  // Any number of accessories can be on at once, so a tap adds one. A tap on one that's on, or in a locked row, opens it, and it's taken off from there. The arrows only move the row along.
   function paintExtras() {
     const r = rowEls.accessory, on = worn().map(i => i.id), over = reach(r) > 0;
-    [...r.track.children].forEach((li, n) => { const is = on.includes(r.ids[n]); li.classList.toggle('on', is); li.firstElementChild.setAttribute('aria-pressed', is); });
+    [...r.track.children].forEach((li, n) => { const is = on.includes(r.ids[n]); li.classList.toggle('on', is); if (is) li.firstElementChild.setAttribute('aria-current', 'true'); else li.firstElementChild.removeAttribute('aria-current'); });
     r.el.querySelectorAll('.step').forEach(b => { b.disabled = !over; });
     r.el.querySelector('[data-off]').disabled = !r.ids.some(id => extras.includes(id));
   }
@@ -1026,7 +1026,7 @@
     d.dataset.id = id;
     d.innerHTML = head('') + `<div class="sheet split"><div class="big${views.length > 1 ? ' views' : ''}">${views.map(([src, label]) => `<figure><img class="cloth" src="${esc(src)}" alt="${esc(nameOf(i) + (views.length > 1 ? ', ' + label.toLowerCase() : ''))}">${views.length > 1 ? `<figcaption>${label}</figcaption>` : ''}</figure>`).join('')}</div><div>
       <h2 class="name">${esc(nameOf(i))}</h2><p class="kind">${i.openImageId ? 'Overshirt' : TYPES[i.type][1]}${i.sample ? ', sample' : ''}</p>
-      <div class="acts">${i.openImageId ? '<button class="main" data-act="useopen">Wear open</button><button class="quiet" data-act="useshut">Wear buttoned</button>' : '<button class="main" data-act="use">Use in outfit</button>'}${i.sample ? '' : `<button class="link" data-act="edit">Edit</button><button class="link" data-act="pin">${i.pinned ? 'Unpin' : 'Pin to start of row'}</button><button class="link" data-act="keep">${i.keep ? 'Allow selling suggestions' : 'Never suggest selling'}</button><button class="link" data-act="replace">Replace image</button><button class="link" data-act="delete">Delete</button>`}</div>
+      <div class="acts">${i.openImageId ? '<button class="main" data-act="useopen">Wear open</button><button class="quiet" data-act="useshut">Wear buttoned</button>' : worn().some(x => x.id === id) ? '<button class="main" data-act="takeoff">Take off</button>' : '<button class="main" data-act="use">Use in outfit</button>'}${i.sample ? '' : `<button class="link" data-act="edit">Edit</button><button class="link" data-act="pin">${i.pinned ? 'Unpin' : 'Pin to start of row'}</button><button class="link" data-act="keep">${i.keep ? 'Allow selling suggestions' : 'Never suggest selling'}</button><button class="link" data-act="replace">Replace image</button><button class="link" data-act="delete">Delete</button>`}</div>
       <dl>${row('Colour', i.colours.map(c => `<i class="dot" style="background:${COLOURS[c]}"></i>${colourNames[c]}`).join(', '))}${row('Occasion', i.occasions.map(o => OCCASIONS[o]).join('<br>'))}${row('Warmth', WARMTH[i.warmth])}${i.type === 'accessory' ? row('Worn on', PLACES[placeOf(i)]) : ''}
       ${row('Brand', esc(i.brand))}${row('Size', esc(i.size))}${i.owned > 1 ? row('You own', i.owned) : ''}${i.gift ? row('Price', 'Gift') : priced(i) ? row('Price', money(i.price) + (i.owned > 1 ? ' each' : '')) : ''}${i.sample || !wearsReady ? '' : row('Worn', wornText(i)) + (priced(i) ? row('Cost per wear', costOf(i) == null ? 'Not worn yet' : money(costOf(i))) : '')}${i.sample || peers(i).length < 2 ? '' : row('Place in row', `${peers(i).indexOf(i.id) + 1} of ${peers(i).length}${i.pinned ? ' pinned' : ''}<span class="shift"><button class="link" data-act="earlier" ${peers(i)[0] === i.id ? 'disabled' : ''}>Earlier</button><button class="link" data-act="later" ${peers(i).at(-1) === i.id ? 'disabled' : ''}>Later</button></span>`)}${row('Fit notes', esc(i.fitNotes))}${row('Bought', [i.boughtWhere, i.boughtWhen].filter(Boolean).map(esc).join(', '))}</dl>
       ${i.sample ? '<p class="hint">This is a drawn sample. Add your own clothes to edit details.</p>' : ''}</div></div>`;
@@ -1714,8 +1714,8 @@
     }
     else if ('filter' in b.dataset) { paintRowFilter(t); $('rowfilter').showModal(); }
     else if (b.classList.contains('swap')) { setOpen(picks[t], !isOpen(byId(picks[t]))); renderRows(); paintRow(t); }
-    else if (b.dataset.pick && t === 'accessory' && !locks[t]) wearExtra(b.dataset.pick);
-    else if (b.dataset.pick) { const id = b.dataset.pick; if ((id !== picks[t] && !locks[t]) || (id === picks[t] && t !== 'accessory' && isOff(t))) setPick(t, id, true); else openItem(id); }
+    else if (b.dataset.pick && t === 'accessory') { const id = b.dataset.pick; if (locks[t] || worn().some(i => i.id === id)) openItem(id); else wearExtra(id); }
+    else if (b.dataset.pick) { const id = b.dataset.pick; if ((id !== picks[t] && !locks[t]) || (id === picks[t] && isOff(t))) setPick(t, id, true); else openItem(id); }
   });
   $('list').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openItem(b.dataset.open); });
   $('shuffle').onclick = $('shuffle2').onclick = shuffle;
@@ -1802,6 +1802,7 @@
     if ('close' in b.dataset) { if (editing) openItem(editing.id); else $('item').close(); }
     const act = b.dataset.act;
     if (act === 'use') useInOutfit(byId(id));
+    if (act === 'takeoff') { wearExtra(id); $('item').close(); }
     if ((act === 'earlier' || act === 'later') && shift(id, act === 'later' ? 1 : -1)) {
       const at = $('item').scrollTop;
       openItem(id); $('item').scrollTop = at;
