@@ -646,7 +646,8 @@
         p.w = iw * c + ih * s; p.h = iw * s + ih * c;
         p.turned = `<img class="cloth" src="${esc(p.src)}" alt="" draggable="false" style="position:absolute;left:${pc((1 - iw / p.w) / 2)};top:${pc((1 - ih / p.h) / 2)};width:${pc(iw / p.w)};height:${pc(ih / p.h)};transform:rotate(${deg.toFixed(1)}deg)">`;
       };
-      // Both hands are free unless a jacket, or the button to take it off, is on the right. The first watch and the first bag take different ones.
+      // A watch is always on the wearer's left wrist, which is the right of the screen. Everything else takes the other hand first,
+      // and stays there when a jacket, or the button to take it off, is on the right.
       const hold = (p, side, wraps) => {
         const [fx, fy, sleeve, across] = cuffs[side], lean = tilt(sleeve), room = wraps ? 4 : clear, short = fy * outer.h < body(outer) * .75; // bare arms: the wrist is about level with the hem
         if (wraps) turn(p, side, short ? 14 : lean, short ? 9 : across * outer.w);
@@ -655,8 +656,10 @@
         put(p, (side ? Math.max(cx, ...by.map(b => b[1] + room + p.w / 2)) : Math.min(cx, ...by.map(b => b[0] - room - p.w / 2))) - p.w / 2, top);
         down[side] += p.h + 2;
       };
-      [...at('wrist'), ...at('hand')].forEach((p, n) => hold(p, layer || on ? 0 : n % 2, placeOf(p.i) === 'wrist'));
-      at('carried').forEach((p, n) => hold(p, layer || on ? 0 : (n + 1) % 2));
+      const isWatch = p => placeOf(p.i) === 'wrist' && /watch/i.test(nameOf(p.i)), watches = small.filter(isWatch), full = layer || on;
+      watches.forEach(p => hold(p, 1, true));
+      [...at('wrist'), ...at('hand')].filter(p => !isWatch(p)).forEach((p, n) => hold(p, full ? 0 : n % 2, placeOf(p.i) === 'wrist'));
+      at('carried').forEach((p, n) => hold(p, full ? 0 : (n + (watches.length ? 0 : 1)) % 2));
     }
     const edgeAt = (from, to) => Math.max(0, ...column.filter(p => p.y < to && p.y + p.h > from).map(p => p.x + p.w)); // how far right the outfit reaches there
     // Lines of the rest, longer ones only when they would otherwise run past the shoes.
@@ -667,7 +670,7 @@
     const place = (x, y) => { for (const r of under) { let l = x - r.w / 2; for (const p of r.set) { p.x = l; p.y = y + (r.h - p.h) / 2; l += p.w + GAP; } y += r.h + GAP; } };
     if (layer) {
       layer.y = Math.max(0, (tall - layer.h - WEAR - high(under)) / 2);
-      layer.x = edgeAt(layer.y, layer.y + layer.h) + 3;
+      layer.x = Math.max(edgeAt(layer.y, layer.y + layer.h), ...[...set].filter(p => p.y < layer.y + layer.h && p.y + p.h > layer.y).map(p => p.x + p.w)) + 3; // clear of a watch too
       place(layer.x + layer.w / 2, layer.y + layer.h + WEAR);
     } else if (under.length) {
       const y = Math.max(4, Math.min(upper ? body(upper) + GAP : 4, tall - high(under)));
@@ -681,7 +684,8 @@
     let html = shown.map(p => (p.front ? `<img class="cloth back" src="${esc(p.src)}" alt="" draggable="false" style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px">` : '') + `<${tag} ${mini ? '' : `data-open="${esc(p.i.id)}" aria-label="${esc(nameOf(p.i))}" `}style="left:${(ox + p.x * k).toFixed(1)}px;top:${(oy + p.y * k).toFixed(1)}px;width:${(p.w * k).toFixed(1)}px;height:${(p.h * k).toFixed(1)}px;z-index:${p.z}"${p.turned ? ' class="turned"' : ''}>${p.pair || p.turned || `<img class="cloth" src="${esc(p.front || p.src)}" alt="" draggable="false">`}${p.collar || ''}</${tag}>`).join('');
     // The button that puts the jacket on or takes it off: under it while it's beside, and next to the trousers once it's on.
     const coat = box.id === 'stage' && upper && shown.find(p => p.i.type === 'layer'), wide = on ? 100 : 92;
-    if (coat) html += `<button class="wearit" data-jacket aria-label="${on ? 'Take off' : 'Wear'} ${esc(nameOf(coat.i))}" style="left:${Math.min(cw - wide, on ? ox + (bottoms ? bottoms.x - left + bottoms.w : coat.x + coat.w * .6) * k + 12 : ox + (coat.x + coat.w / 2) * k - wide / 2).toFixed(1)}px;top:${Math.min(ch - 44, oy + (coat.y + coat.h) * k + 10).toFixed(1)}px;width:${wide}px"><span><svg viewBox="0 0 24 18" aria-hidden="true"><path d="M9.8 4.2a2.2 2.2 0 1 1 3 2c-.6.3-.8.7-.8 1.3v.5M12 8 2.6 14.2c-1 .7-.6 2.3.7 2.3h17.4c1.3 0 1.7-1.6.7-2.3z"/></svg>${on ? 'Take off' : 'Wear'}</span></button>`;
+    const low = coat && Math.max(coat.y + coat.h, ...(on ? shown.filter(p => p.turned && p.x > coat.x + coat.w / 2).map(p => p.y + p.h) : [])); // below a watch on that side
+    if (coat) html += `<button class="wearit" data-jacket aria-label="${on ? 'Take off' : 'Wear'} ${esc(nameOf(coat.i))}" style="left:${Math.min(cw - wide, on ? ox + (bottoms ? bottoms.x - left + bottoms.w : coat.x + coat.w * .6) * k + 12 : ox + (coat.x + coat.w / 2) * k - wide / 2).toFixed(1)}px;top:${Math.min(ch - 44, oy + low * k + 10).toFixed(1)}px;width:${wide}px"><span><svg viewBox="0 0 24 18" aria-hidden="true"><path d="M9.8 4.2a2.2 2.2 0 1 1 3 2c-.6.3-.8.7-.8 1.3v.5M12 8 2.6 14.2c-1 .7-.6 2.3.7 2.3h17.4c1.3 0 1.7-1.6.7-2.3z"/></svg>${on ? 'Take off' : 'Wear'}</span></button>`;
     if (box.sig !== html) { box.innerHTML = html; box.sig = html; }
   }
   // A jacket as it looks when it's on: the inside of its back is cut away, and what's worn under it shows there instead,
