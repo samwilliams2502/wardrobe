@@ -594,6 +594,7 @@
     const mid = Math.max(0, ...column.map(p => p.w)) / 2;
     // Where the body ends, which is above the end of the picture when the sleeves hang lower.
     const body = p => p.edge ? Math.max(...p.edge.low) * p.h : p.h;
+    const isCoat = p => p.i.type === 'layer' && p.h > 90; // long enough to hang well below the hips
     let y = 0;
     for (const p of pieces) { p.z = 1; p.hang = null; p.collar = ''; p.turned = ''; p.x = mid - p.w / 2; }
     if (top) { top.y = 0; top.z = 3; y = body(top); }
@@ -609,7 +610,7 @@
     }
     if (jacketInside) {
       // A jacket that's on covers what's under it, which then shows only inside its collar. A long coat hangs over the trousers.
-      layer.y = 0; layer.z = 5; y = layer.h > 90 ? 71 : body(layer);
+      layer.y = 0; layer.z = 5; y = isCoat(layer) ? 71 : body(layer);
       for (const p of [top, jumper]) if (p) { p.collar = ''; p.hang = { src: BLANK, x: mid, y: 0, w: .01, h: .01, front: '' }; }
       if (upper) layer.hang = overWhat(layer, jumper, top);
     }
@@ -632,8 +633,8 @@
     }
     if (cuffs) {
       const down = [0, 0], clear = 2, bodyOf = (q, from, to) => {
-        if (q === outer && q.edge) return [q.x + q.edge.l * q.w, q.x + q.edge.r * q.w];
-        const [a, b] = q === bottoms && q.im ? spanOf(q, (from - q.y) / q.h, (to - q.y) / q.h) : [0, 1]; // trousers are narrower at the waist than at the hem
+        if (q === outer && !isCoat(q) && q.edge) return [q.x + q.edge.l * q.w, q.x + q.edge.r * q.w];
+        const [a, b] = (q === bottoms || q === outer && isCoat(q)) && q.im ? spanOf(q, (from - q.y) / q.h, (to - q.y) / q.h) : [0, 1]; // trousers are narrower at the waist than at the hem, and a coat below its sleeves
         return [q.x + a * q.w, q.x + b * q.w];
       };
       // A watch or bracelet goes across the arm, square to the sleeve and about as wide as its cuff. One pictured upright, with
@@ -649,10 +650,10 @@
       // A watch is always on the wearer's left wrist, which is the right of the screen. Everything else takes the other hand first,
       // and stays there when a jacket, or the button to take it off, is on the right.
       const hold = (p, side, wraps) => {
-        const [fx, fy, sleeve, across] = cuffs[side], lean = tilt(sleeve), room = wraps ? 4 : clear, short = fy * outer.h < body(outer) * .75; // bare arms: the wrist is about level with the hem
+        const [fx, fy, sleeve, across] = cuffs[side], lean = tilt(sleeve), room = wraps && !isCoat(outer) ? 4 : clear, short = fy * outer.h < (isCoat(outer) ? 71 : body(outer)) * .75; // bare arms: a bag hangs level with the hem, and a watch stays up by the sleeve so it doesn't look adrift
         if (wraps) turn(p, side, short ? 14 : lean, short ? 9 : across * outer.w);
-        const top = (short ? body(outer) - p.h * (p.h > 20 ? .2 : .6) : outer.y + fy * outer.h + (wraps ? APART : 1)) + down[side];
-        const by = column.filter(q => q === outer ? short : q === bottoms || q === shoes).filter(q => q.y < top + p.h && q.y + (q === outer ? body(q) : q.h) > top).map(q => bodyOf(q, top, top + p.h)), out = wraps && !short ? Math.tan(lean * Math.PI / 180) * (APART + down[side] + p.h / 2) : 0, cx = outer.x + fx * outer.w + (side ? out : -out);
+        const top = (short && !wraps ? body(outer) - p.h * (p.h > 20 ? .2 : .6) : outer.y + fy * outer.h + (wraps ? APART : 1)) + down[side];
+        const by = column.filter(q => q === outer ? short || isCoat(q) : q === bottoms || q === shoes).filter(q => q.y < top + p.h && q.y + (q === outer ? body(q) : q.h) > top).map(q => bodyOf(q, top, top + p.h)), out = wraps && !short ? Math.tan(lean * Math.PI / 180) * (APART + down[side] + p.h / 2) : 0, cx = outer.x + fx * outer.w + (side ? out : -out);
         put(p, (side ? Math.max(cx, ...by.map(b => b[1] + room + p.w / 2)) : Math.min(cx, ...by.map(b => b[0] - room - p.w / 2))) - p.w / 2, top);
         down[side] += p.h + 2;
       };
