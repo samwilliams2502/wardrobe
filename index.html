@@ -91,7 +91,14 @@ img{display:block;max-width:100%}
 .track li{flex:0 0 var(--tile)}
 .piece{display:block;width:100%;text-align:left;padding-right:14px}
 .pic{display:block;height:calc(var(--tile)*var(--h,.9));padding:3px}
-.row{margin-bottom:12px}
+.row{margin-bottom:12px;position:relative}
+/* Barely there until the pointer is on it. */
+.slide{display:none}
+@media(hover:hover) and (pointer:fine){
+  .slide{display:block;position:absolute;left:var(--g);right:var(--g);bottom:-12px;height:14px;cursor:pointer;touch-action:none}
+  .slide i{position:absolute;bottom:4px;height:3px;border-radius:3px;background:var(--ink);opacity:.05;transition:opacity .15s,height .15s}
+  .row:hover .slide i{opacity:.16}.slide:hover i,.slide.held i{height:6px;opacity:.55!important}
+}
 .row .cloth{object-position:bottom}
 .row .cap{min-height:46px}
 .row[data-row=jumper]{--h:.8}
@@ -103,7 +110,9 @@ img{display:block;max-width:100%}
 .on .cap{border-top-color:var(--ink);color:var(--ink)}
 .none{display:grid;place-items:center;font:400 17px var(--serif);color:var(--soft)}
 .blank{padding:4px var(--g) 14px;color:var(--soft)}
-.slot{padding:0 var(--g);display:flex;flex-wrap:wrap;gap:0 18px;min-height:44px}#sports,#lists{display:flex;gap:0 18px}#lists{margin-left:auto}.slot [aria-pressed]{color:var(--soft)}.slot [aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.slot{padding:0 var(--g);display:flex;flex-wrap:wrap;gap:0 18px;min-height:44px}#lists{display:flex;gap:0 18px;margin-left:auto}
+#sports{position:relative;display:flex;align-items:center;gap:7px;min-height:44px;cursor:pointer}#sports span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+#sports svg{width:10px;height:6px;fill:none;stroke:currentColor;stroke-width:1.3}#sports select{position:absolute;inset:0 -10px 0 0;width:calc(100% + 10px);opacity:0;font-size:16px;cursor:pointer}#sports:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
 
 /* reordering */
 .piece{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -263,11 +272,12 @@ body.drop{outline:2px dashed var(--ink);outline-offset:-10px}
 @media(min-width:900px){
   .rows{flex:1.6;container-type:size;padding:0;overflow-x:hidden}
   .panel{border-left:1px solid var(--line);min-width:350px}
-  .slot{height:36px;min-height:0}.slot button{min-height:36px}
+  .slot{height:36px;min-height:0}.slot button,#sports{min-height:36px}
   /* The rows share out whatever height the window leaves after the Sport line and the names: the first four rows fill it, all the same height. Accessories and coats are a scroll down. */
   .rows .row{--cap:60px;--side:280px;margin:0;padding-bottom:12px;min-height:calc(var(--u) + var(--cap));display:grid;grid-template-columns:var(--side) minmax(0,1fr);
     --u:clamp(36px,calc((100cqh - 38px - 4*var(--cap))/4),230px);--tile:max(calc(var(--u)*1.14),134px)}
   .rows .track{padding-left:0;--g:0px}
+  .slide{left:var(--side);right:12px;bottom:0}
   .rows .pic{height:var(--u);padding:2px}.rows .row:is([data-row=shoes],[data-row=accessory]) .pic{padding-top:calc(var(--u)*.35)}
   .rows .cap{height:45px;min-height:0;padding-bottom:0;font-size:14.5px;line-height:1.2}
   .rows .cap small{display:none}

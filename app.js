@@ -137,12 +137,13 @@
   const lockIcon = on => `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7"/><path d="${on ? 'M5 7V5a3 3 0 016 0v2' : 'M5 7V4.5a3 3 0 015.8-1'}"/></svg>`;
 
   function buildRows() {
-    $('rows').innerHTML = `<div class="slot"><div id="sports"></div><div id="lists"><button class="link" data-list="buy">To buy<span class="num" data-count="buy"></span></button><button class="link" data-list="sell">To sell<span class="num" data-count="sell"></span></button></div></div>` + HOME.map(t => `
+    $('rows').innerHTML = `<div class="slot"><label id="sports"><span id="sportname">Sport</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg><select id="sport" aria-label="Clothes to show"><option value="">Everyday clothes</option>${SPORTS.map(k => `<option value="${k}">${OCCASIONS[k]}</option>`).join('')}</select></label><div id="lists"><button class="link" data-list="buy">To buy<span class="num" data-count="buy"></span></button><button class="link" data-list="sell">To sell<span class="num" data-count="sell"></span></button></div></div>` + HOME.map(t => `
       <section class="row" data-row="${t}" aria-label="${TYPES[t][0]}">
         <div class="rowhead"><h2>${esc(TYPES[t][0])}&nbsp;<span class="num"></span></h2>
           <button class="step" data-step="-1" aria-label="Previous">‹</button><button class="step" data-step="1" aria-label="Next">›</button>
           ${t === 'jumper' ? '<button class="swap" hidden></button>' : ''}<button data-filter></button><button data-lock></button><button data-off></button></div>
         <ul class="track" tabindex="0" aria-label="${TYPES[t][0]}, use left and right arrow keys"></ul>
+        <div class="slide" aria-hidden="true" hidden><i></i></div>
         <div class="blank" hidden></div>
       </section>`).join('');
     for (const el of $('rows').querySelectorAll('.row')) {
@@ -156,6 +157,7 @@
       for (const end of ['touchend', 'touchcancel']) track.addEventListener(end, e => { rowEls[t].held = e.touches.length > 0; settle(t); }, { passive: true });
       el.addEventListener('focusin', () => select(t));
       new ResizeObserver(() => place(t)).observe(track);
+      sliding(t);
     }
     paintControls();
   }
@@ -203,12 +205,10 @@
     else extras = extras.includes(id) ? extras.filter(x => x !== id) : [...extras, id];
     paintControls(); keep(); drawLook();
   }
-  // Everyday clothes, or one sport's.
-  let choosing = false;
+  // Everyday clothes, or one sport's. The device's own menu lies over the words, so it opens the way every other one does there.
   function paintSport() {
-    const html = choosing || sport ? ['', ...SPORTS].map(k => `<button data-sport="${k}" aria-pressed="${k === sport}">${k ? OCCASIONS[k] : 'Everyday'}</button>`).join('')
-      : '<button class="link" data-sport="choose" aria-expanded="false">Sport</button>', slot = $('sports');
-    if (slot.sig !== html) { slot.innerHTML = html; slot.sig = html; }
+    $('sportname').textContent = sport ? `Sport: ${OCCASIONS[sport]}` : 'Sport';
+    $('sport').value = sport;
   }
   // How many are on a list, on its tab and on the phone's shortcut to it.
   const listCount = (list, n) => document.querySelectorAll(`[data-count=${list}]`).forEach(el => { el.textContent = n ? ` (${n})` : ''; });
@@ -285,7 +285,33 @@
   // A row that fits never moves. A longer one spreads its picks over the distance it can slide: the first pick is
   // at the start, the last at the end, so the pick is always fully in view and there's never a gap after the last item.
   const reach = r => { const m = r.track.scrollWidth - r.track.clientWidth; return m > 1 ? m : 0; };
+  // The slim bar under a row that's too long to show at once, for a mouse. Dragging it slides the row, just as a finger would.
+  function paintSlide(t) {
+    const { el, track } = rowEls[t], bar = el.querySelector('.slide'), all = track.scrollWidth;
+    bar.hidden = !!locks[t] || !reach(rowEls[t]);
+    if (!bar.hidden) Object.assign(bar.firstChild.style, { width: track.clientWidth / all * 100 + '%', left: track.scrollLeft / all * 100 + '%' });
+  }
+  function sliding(t) {
+    const r = rowEls[t], bar = r.el.querySelector('.slide'), thumb = bar.firstChild;
+    let grip = null; // how far into the thumb it's being held
+    const to = e => {
+      const b = bar.getBoundingClientRect();
+      r.hand = true;
+      r.track.scrollLeft = (e.clientX - grip - b.left) / b.width * r.track.scrollWidth;
+    };
+    bar.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      e.preventDefault();
+      const h = thumb.getBoundingClientRect();
+      grip = e.clientX >= h.left && e.clientX <= h.right ? e.clientX - h.left : h.width / 2; // a press beside the thumb brings it there
+      r.held = true; bar.classList.add('held'); bar.setPointerCapture(e.pointerId);
+      to(e);
+    });
+    bar.addEventListener('pointermove', e => { if (grip !== null) to(e); });
+    bar.addEventListener('lostpointercapture', () => { grip = null; r.held = false; bar.classList.remove('held'); settle(t); });
+  }
   function place(t, smooth) {
+    paintSlide(t);
     const r = rowEls[t], n = r.ids.indexOf(picks[t]);
     if (t === 'accessory') return paintExtras();
     if (n < 0 || !r.track.clientWidth) return; // hidden rows have no width: they are placed when they appear
@@ -320,6 +346,7 @@
   }
   function onSlide(t) {
     const r = rowEls[t];
+    paintSlide(t);
     if (t === 'accessory' || !r.track.clientWidth || r.ids.length < 2) return;
     settle(t);
     if (reach(r) !== r.reach) return place(t); // the window changed size, nobody slid
@@ -1703,13 +1730,7 @@
   $('rows').addEventListener('click', e => {
     const b = e.target.closest('button'), t = e.target.closest('.row')?.dataset.row;
     if (!b) return;
-    if ('sport' in b.dataset) {
-      const to = b.dataset.sport, by = e.detail === 0; // by: from the keyboard
-      choosing = to === 'choose';
-      if (choosing) paintSport(); else { setSport(to); paintSport(); }
-      if (by) $('rows').querySelector(choosing ? '[data-sport=gym]' : '[data-sport][aria-pressed=true],[data-sport=choose]')?.focus();
-    }
-    else if (b.dataset.list) show(b.dataset.list);
+    if (b.dataset.list) show(b.dataset.list);
     else if (b.dataset.step) move(t, +b.dataset.step);
     else if ('lock' in b.dataset) { locks[t] = !locks[t]; place(t); paintControls(); keep(); }
     // A tap picks an item. A tap on the pick, or in a locked row, opens it.
@@ -1722,6 +1743,14 @@
     else if (b.dataset.pick && t === 'accessory') { const id = b.dataset.pick; if (locks[t] || worn().some(i => i.id === id)) openItem(id); else wearExtra(id); }
     else if (b.dataset.pick) { const id = b.dataset.pick; if ((id !== picks[t] && !locks[t]) || (id === picks[t] && isOff(t))) setPick(t, id, true); else openItem(id); }
   });
+  {
+    // Picked with a mouse or finger, it lets go of the keyboard, so the arrow keys go back to moving the rows.
+    const menu = $('sport');
+    let by = '';
+    menu.addEventListener('pointerdown', () => { by = 'pointer'; });
+    menu.addEventListener('keydown', () => { by = 'keys'; });
+    menu.addEventListener('change', () => { setSport(menu.value); if (by === 'pointer') menu.blur(); });
+  }
   $('list').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openItem(b.dataset.open); });
   $('shuffle').onclick = $('shuffle2').onclick = shuffle;
   $('seeall').onclick = () => { show(document.body.dataset.view === 'home' ? 'closet' : 'home'); };
