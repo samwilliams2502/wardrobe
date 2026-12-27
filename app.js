@@ -637,7 +637,9 @@
         return [q.x + a * q.w, q.x + b * q.w];
       };
       // A watch or bracelet goes across the arm, square to the sleeve and about as wide as its cuff. One pictured upright, with
-      // the strap running up and down, gets a quarter turn, which puts the top of the dial on the outside.
+      // the strap running up and down, gets a quarter turn, which puts the top of the dial on the outside. It hangs clear of the
+      // cuff, further along the arm, and always at a slight angle, as an arm does even when the sleeve is pictured straight.
+      const APART = 3, tilt = lean => Math.max(14, Math.min(26, lean));
       const turn = (p, side, lean, across) => {
         const [w, h] = p.full ??= [p.w, p.h], upright = h > w * 1.15, by = Math.min(1, Math.max(9.5, Math.min(12, across * 1.05)) / Math.max(w, h));
         const deg = (side ? -lean : lean) + (upright ? (side ? 90 : -90) : 0), a = deg * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), iw = w * by, ih = h * by, pc = v => (v * 100).toFixed(2) + '%';
@@ -646,12 +648,11 @@
       };
       // Both hands are free unless a jacket, or the button to take it off, is on the right. The first watch and the first bag take different ones.
       const hold = (p, side, wraps) => {
-        const [fx, fy, lean, across] = cuffs[side], short = fy * outer.h < body(outer) * .75; // bare arms: the wrist is about level with the hem
-        if (wraps) turn(p, side, short ? 8 : lean, short ? 9 : across * outer.w);
-        const top = (short ? body(outer) - p.h * (p.h > 20 ? .2 : .6) : outer.y + fy * outer.h + 1) + down[side];
-        const by = column.filter(q => q === outer ? short : q === bottoms || q === shoes).filter(q => q.y < top + p.h && q.y + (q === outer ? body(q) : q.h) > top).map(q => bodyOf(q, top, top + p.h)), cx = outer.x + fx * outer.w;
-        put(p, (side ? Math.max(cx, ...by.map(b => b[1] + clear + p.w / 2)) : Math.min(cx, ...by.map(b => b[0] - clear - p.w / 2))) - p.w / 2, top);
-        if (wraps && !short) { p.y -= p.h * .25; p.z = 1; } // tucked a little way up the sleeve
+        const [fx, fy, sleeve, across] = cuffs[side], lean = tilt(sleeve), room = wraps ? 4 : clear, short = fy * outer.h < body(outer) * .75; // bare arms: the wrist is about level with the hem
+        if (wraps) turn(p, side, short ? 14 : lean, short ? 9 : across * outer.w);
+        const top = (short ? body(outer) - p.h * (p.h > 20 ? .2 : .6) : outer.y + fy * outer.h + (wraps ? APART : 1)) + down[side];
+        const by = column.filter(q => q === outer ? short : q === bottoms || q === shoes).filter(q => q.y < top + p.h && q.y + (q === outer ? body(q) : q.h) > top).map(q => bodyOf(q, top, top + p.h)), out = wraps && !short ? Math.tan(lean * Math.PI / 180) * (APART + down[side] + p.h / 2) : 0, cx = outer.x + fx * outer.w + (side ? out : -out);
+        put(p, (side ? Math.max(cx, ...by.map(b => b[1] + room + p.w / 2)) : Math.min(cx, ...by.map(b => b[0] - room - p.w / 2))) - p.w / 2, top);
         down[side] += p.h + 2;
       };
       [...at('wrist'), ...at('hand')].forEach((p, n) => hold(p, layer || on ? 0 : n % 2, placeOf(p.i) === 'wrist'));
